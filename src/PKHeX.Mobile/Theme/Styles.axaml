@@ -1,0 +1,193 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- 카드 -->
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{DynamicResource CardBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Padding" Value="16" />
+    <Setter Property="BoxShadow" Value="0 2 10 0 #14000000" />
+  </Style>
+
+  <!-- 글자 -->
+  <Style Selector="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+  </Style>
+  <Style Selector="TextBlock.h1">
+    <Setter Property="FontSize" Value="20" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="TextBlock.h2">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Margin" Value="0,0,0,10" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+    <Setter Property="Margin" Value="2,0,0,4" />
+  </Style>
+  <Style Selector="TextBlock.caption">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- 입력칸: 터치하기 좋게 높이 확보 -->
+  <Style Selector="TextBox, ComboBox, AutoCompleteBox, NumericUpDown, CalendarDatePicker">
+    <Setter Property="MinHeight" Value="42" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="FontSize" Value="15" />
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- 버튼 -->
+  <Style Selector="Button">
+    <Setter Property="MinHeight" Value="42" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.icon">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="MinWidth" Value="42" />
+  </Style>
+  <Style Selector="Button.icon PathIcon">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+  </Style>
+  <Style Selector="Button.onDark">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.onDark:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#22FFFFFF" />
+  </Style>
+  <Style Selector="Button.primary">
+    <Setter Property="Background" Value="{DynamicResource Brand}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource BrandDeep}" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brand}" />
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+  <Style Selector="Button.tonal:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.tonal:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+    <Setter Property="Opacity" Value="0.85" />
+  </Style>
+  <Style Selector="Button.tonal:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <Style Selector="Button.tonal">
+    <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brand}" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.danger">
+    <Setter Property="Foreground" Value="{DynamicResource Bad}" />
+  </Style>
+  <Style Selector="Button PathIcon">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+  </Style>
+
+  <!-- 하단 내비게이션 -->
+  <Style Selector="RadioButton.nav">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="bg" Background="Transparent" Padding="0,8,0,6">
+          <StackPanel HorizontalAlignment="Center" Spacing="3">
+            <Border Name="pill" CornerRadius="14" Width="56" Height="30" HorizontalAlignment="Center">
+              <PathIcon Name="ic" Data="{TemplateBinding Tag}" Width="22" Height="22" Foreground="{DynamicResource TextSecondary}" />
+            </Border>
+            <ContentPresenter Name="txt" Content="{TemplateBinding Content}" HorizontalAlignment="Center"
+                              FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="RadioButton.nav:checked /template/ Border#pill">
+    <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+  </Style>
+  <Style Selector="RadioButton.nav:checked /template/ PathIcon#ic">
+    <Setter Property="Foreground" Value="{DynamicResource Brand}" />
+  </Style>
+  <Style Selector="RadioButton.nav:checked /template/ ContentPresenter#txt">
+    <Setter Property="Foreground" Value="{DynamicResource Brand}" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+
+  <!-- 세그먼트 탭 (태블릿 오른쪽 영역, 편집기 탭) -->
+  <Style Selector="RadioButton.seg">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="bg" CornerRadius="10" Padding="14,8" Background="Transparent">
+          <ContentPresenter Name="txt" Content="{TemplateBinding Content}" HorizontalAlignment="Center"
+                            FontSize="14" Foreground="{DynamicResource TextSecondary}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.seg:checked /template/ Border#bg">
+    <Setter Property="Background" Value="{DynamicResource CardBackground}" />
+    <Setter Property="BoxShadow" Value="0 1 4 0 #22000000" />
+  </Style>
+  <Style Selector="RadioButton.seg:checked /template/ ContentPresenter#txt">
+    <Setter Property="Foreground" Value="{DynamicResource Brand}" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+
+  <!-- 박스 슬롯 -->
+  <Style Selector="Button.slot">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="3" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Background" Value="{DynamicResource SlotBackground}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.slot.empty">
+    <Setter Property="Background" Value="{DynamicResource SlotEmpty}" />
+  </Style>
+  <Style Selector="Button.slot.selected">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brand}" />
+  </Style>
+  <Style Selector="Button.slot.selected /template/ ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brand}" />
+  </Style>
+
+  <!-- 칩 -->
+  <Style Selector="Border.chip">
+    <Setter Property="CornerRadius" Value="99" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+  </Style>
+
+  <!-- TabControl: 편집기 탭을 알약 모양으로 -->
+  <Style Selector="TabControl.pill">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="TabControl.pill TabItem">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="Padding" Value="14,0" />
+  </Style>
+</Styles>

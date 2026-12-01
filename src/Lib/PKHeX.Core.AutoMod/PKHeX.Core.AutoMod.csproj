@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 원본 플러그인과 같은 버전 번호 사용 -->
+  <Import Project="$(PluginsDir)Directory.Build.props" />
+  <!-- santacrab2/PKHeX-Plugins 의 AutoLegalityMod 코어를 소스 그대로 컴파일 (NuGet 대신 PKHeX.Core 소스 참조) -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(PluginsDir)PKHeX.Core.AutoMod\**\*.cs" Exclude="$(PluginsDir)PKHeX.Core.AutoMod\obj\**;$(PluginsDir)PKHeX.Core.AutoMod\bin\**" LinkBase="AutoMod" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(PKHeXDir)PKHeX.Core\PKHeX.Core.csproj" />
+  </ItemGroup>
+</Project>

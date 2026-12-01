@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 안드로이드 12+ 스플래시는 아이콘을 원형으로 자르므로 여백을 둠 -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+       android:drawable="@drawable/icon"
+       android:inset="22%" />

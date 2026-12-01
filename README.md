@@ -1,1 +1,62 @@
-# PKHeX-Android
+# PKHeX Mobile (안드로이드)
+
+안드로이드 폰·태블릿에서 쓰는 **PKHeX** 포트예요. 세이브 편집, **ALM(Auto Legality Mod)** 자동 적법화, **LiveHeX** 실시간 박스 편집을 한 앱에 담았어요.
+
+- 기반: [kwsch/PKHeX](https://github.com/kwsch/PKHeX) `PKHeX.Core` + [santacrab2/PKHeX-Plugins](https://github.com/santacrab2/PKHeX-Plugins) `AutoMod`·`Injection`
+- 버전 기준: [Secludedly/PKHeX-ALM-Releases](https://github.com/Secludedly/PKHeX-ALM-Releases) 처럼 **미공개 최신 master** 코드로 빌드 가능 (Actions 수동 실행 시 `bleeding_edge`)
+- UI: Avalonia 12 — 폰(하단 탭) / 태블릿·가로(박스 | 편집 2단) 자동 전환, 라이트·다크 모드
+- 한국어: PKHeX 내장 한국어 문자열 + 한국어 UI, Pretendard 글꼴
+
+## 기능 (0.1)
+
+| 구분 | 내용 |
+| --- | --- |
+| 세이브 | 열기(SAF 문서 선택기), 원본에 덮어쓰기, 다른 이름으로 저장, 게임별 **빈 세이브 만들기** |
+| 박스 | 박스 전환·파티 보기, 탭하면 편집기로, 길게 누르면 메뉴, 이 칸에 저장/삭제 |
+| 편집 | 종류·닉네임·레벨·성격/민트·폼·폼 인수·물건·특성·볼·친밀도·언어·알·성별·PID/EC·이로치 |
+| 능력치 | 종족값 바, 개체값/노력치, 실수치 자동 계산, 성격 보정 색 표시, 테라스탈 타입, 잠재파워 |
+| 기술 | 기술 4개 + 포인트업, 떠올리기 기술, 적법한 기술/떠올리기 추천 |
+| 트레이너 | 어버이·TID/SID·성별, 원래 게임, 만난 장소/레벨/날짜, 세이브 트레이너로 맞추기 |
+| 적법성 | 실시간 적법/부적법 표시 + 한국어 상세 보고서 |
+| ALM | 1마리 적법화, 쇼다운 세트 → 적법 포켓몬 생성(여러 마리는 박스 빈칸에), 박스 일괄 적법화, 박스 쇼다운 복사 |
+| LiveHeX | sys-botbase(스위치)/NTR(3DS) 접속, 게임·버전 자동 감지(세이브 없으면 빈 세이브 자동 생성), 한 마리/박스 단위 읽기·쓰기, 박스 넘기면 자동 읽기 |
+| 파일 | pk* 파일 열기/내보내기 |
+
+## 빌드
+
+### GitHub Actions (권장)
+`Build APK` 워크플로가 push 때마다 APK 를 만들어 **Actions → 실행 결과 → Artifacts** 에 올려요.
+- **수동 실행**(Run workflow)에서 `bleeding_edge` 를 켜면 PKHeX / PKHeX-Plugins 를 최신 master 로 올려서 빌드해요.
+- `v0.1.0` 같은 태그를 푸시하면 Releases 에 APK 가 첨부돼요.
+
+#### (선택) 고정 서명 키
+업데이트를 덮어 설치하려면 항상 같은 키로 서명해야 해요. 저장소 **Settings → Secrets and variables → Actions** 에 아래 3개를 넣으면 그 키를 써요. (없으면 매번 디버그 키라 재설치가 필요할 수 있어요)
+
+```bash
+keytool -genkeypair -v -keystore release.keystore -alias pkhex -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 release.keystore   # → ANDROID_KEYSTORE_BASE64
+```
+- `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`(위 예시면 `pkhex`)
+
+### 로컬 빌드
+```bash
+git clone --recursive https://github.com/Angelblaster/PKHeX-Android
+dotnet workload install android
+dotnet publish src/PKHeX.Mobile.Android -c Release -f net10.0-android
+# 데스크톱으로 UI 확인: dotnet run --project src/PKHeX.Mobile.Desktop
+```
+
+## 구조
+```
+external/PKHeX            (submodule) PKHeX.Core 소스, 스프라이트
+external/PKHeX-Plugins    (submodule) ALM / LiveHeX 소스
+src/Lib/*                 위 소스를 NuGet 없이 PKHeX.Core 소스에 묶어 컴파일하는 래퍼
+src/PKHeX.Mobile          공용 UI·뷰모델 (Avalonia)
+src/PKHeX.Mobile.Android  안드로이드 앱
+src/PKHeX.Mobile.Desktop  데스크톱 미리보기
+tools/Preview             폰/태블릿 크기 화면을 PNG 로 렌더링하는 개발 도구
+```
+
+## 라이선스
+GPL-3.0 (PKHeX 와 동일). PKHeX-Plugins 는 MIT, Pretendard 글꼴은 OFL-1.1 이에요.
+이 앱은 비공식 팬 프로젝트이며 Nintendo / The Pokémon Company / Game Freak 와 관련이 없어요. 본인이 소유한 게임과 세이브에만 사용해 주세요.

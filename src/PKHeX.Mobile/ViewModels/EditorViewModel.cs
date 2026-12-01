@@ -1,0 +1,777 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PKHeX.Core;
+using PKHeX.Core.AutoMod;
+using PKHeX.Mobile.Services;
+
+namespace PKHeX.Mobile.ViewModels;
+
+/// <summary>
+/// 포켓몬 1마리 편집기. 화면 값은 곧바로 PKM 에 반영되고, 능력치/스프라이트/적법성은 자동 갱신됩니다.
+/// </summary>
+public sealed partial class EditorViewModel : ViewModelBase
+{
+    private readonly MainViewModel _main;
+    private PKM _pk;
+    private bool _loading;
+    private CancellationTokenSource? _legalityCts;
+
+    public EditorViewModel(MainViewModel main)
+    {
+        _main = main;
+        _pk = EntityBlank.GetBlank(EntityContext.Gen9);
+        Stats = new ObservableCollection<StatRowViewModel>(StatRowViewModel.CreateAll(this));
+        Moves = new ObservableCollection<MoveSlotViewModel>(Enumerable.Range(0, 4).Select(i => new MoveSlotViewModel(this, i, false)));
+        Relearn = new ObservableCollection<MoveSlotViewModel>(Enumerable.Range(0, 4).Select(i => new MoveSlotViewModel(this, i, true)));
+    }
+
+    public PKM Entity => _pk;
+    internal bool IsLoading => _loading;
+    private SaveFile? Sav => _main.Sav;
+
+    // ───────── 목록 ─────────
+    public IReadOnlyList<ComboItem> SpeciesList => GameInfo.FilteredSources.Species;
+    public IReadOnlyList<ComboItem> ItemList => GameInfo.FilteredSources.Items;
+    public IReadOnlyList<ComboItem> MoveList => GameInfo.FilteredSources.Moves;
+    public IReadOnlyList<ComboItem> NatureList => GameInfo.FilteredSources.Natures;
+    public IReadOnlyList<ComboItem> BallList => GameInfo.FilteredSources.Balls;
+    public IReadOnlyList<ComboItem> VersionList => GameInfo.FilteredSources.Games;
+    public IReadOnlyList<ComboItem> LanguageList => GameInfo.LanguageDataSource(_pk.Format, _pk.Context);
+    public IReadOnlyList<ComboItem> TeraTypeList => GameInfo.Strings.types.Take(18).Select((t, i) => new ComboItem(t, i)).Append(new ComboItem("스텔라", TeraTypeUtil.Stellar)).ToArray();
+    public IReadOnlyList<string> FormList => FormConverter.GetFormList(_pk.Species, GameInfo.Strings.types, GameInfo.Strings.forms, GameInfo.GenderSymbolUnicode, _pk.Context);
+    public IReadOnlyList<ComboItem> AbilityList => GameInfo.FilteredSources.GetAbilityList(_pk.PersonalInfo);
+    public IReadOnlyList<ComboItem> MetLocationList => GameInfo.GetLocationList(_pk.Version, _pk.Context);
+
+    private static ComboItem? Find(IReadOnlyList<ComboItem> list, int value)
+    {
+        foreach (var c in list)
+        {
+            if (c.Value == value)
+                return c;
+        }
+        return null;
+    }
+
+    // ───────── 불러오기 ─────────
+    public void Load(PKM pk)
+    {
+        _loading = true;
+        _pk = pk.Clone();
+        if (_pk.Species == 0 && Sav is { } sav)
+        {
+            _pk = sav.BlankPKM;
+            sav.AdaptToSaveFile(_pk);
+        }
+        OnPropertyChanged(string.Empty);
+        foreach (var s in Stats) s.Refresh();
+        foreach (var m in Moves) m.Refresh();
+        foreach (var m in Relearn) m.Refresh();
+        _loading = false;
+        RefreshDerived();
+    }
+
+    public PKM Export()
+    {
+        var pk = _pk.Clone();
+        if (pk.Species != 0)
+        {
+            pk.ResetPartyStats();
+            pk.RefreshChecksum();
+        }
+        return pk;
+    }
+
+    internal void Touch(params string[] props)
+    {
+        if (_loading)
+            return;
+        foreach (var p in props)
+            OnPropertyChanged(p);
+        RefreshDerived();
+    }
+
+    private void RefreshDerived()
+    {
+        if (_pk.Species != 0)
+        {
+            var stats = _pk.GetStats(_pk.PersonalInfo);
+            _pk.SetStats(stats);
+        }
+        foreach (var s in Stats) s.Refresh();
+        OnPropertyChanged(nameof(Sprite));
+        OnPropertyChanged(nameof(ItemSprite));
+        OnPropertyChanged(nameof(BallSprite));
+        OnPropertyChanged(nameof(IsShiny));
+        OnPropertyChanged(nameof(PID));
+        OnPropertyChanged(nameof(EncryptionConstant));
+        OnPropertyChanged(nameof(Gender));
+        OnPropertyChanged(nameof(IsMale));
+        OnPropertyChanged(nameof(IsFemale));
+        OnPropertyChanged(nameof(IsGenderless));
+        OnPropertyChanged(nameof(CanChangeGender));
+        OnPropertyChanged(nameof(EVTotal));
+        OnPropertyChanged(nameof(IVTotal));
+        OnPropertyChanged(nameof(HiddenPower));
+        OnPropertyChanged(nameof(Title));
+        ScheduleLegality();
+    }
+
+    // ───────── 상단 요약 ─────────
+    public Bitmap? Sprite => SpriteProvider.GetPokemon(_pk);
+    public Bitmap? ItemSprite => SpriteProvider.GetItem(_pk.HeldItem, _pk.Context);
+    public Bitmap? BallSprite => _pk.Species == 0 ? null : SpriteProvider.GetBall(_pk.Ball);
+    public Bitmap? ShinyIcon => SpriteProvider.ShinyStar;
+    public string Title => _pk.Species == 0 ? "빈 슬롯" : $"{(_pk.IsNicknamed ? _pk.Nickname : GameInfo.Strings.specieslist[_pk.Species])}  Lv.{_pk.CurrentLevel}";
+    public string FormatInfo => $"{_pk.GetType().Name} · {PKHeXRuntime.GetVersionName(_pk.Version)}";
+
+    [ObservableProperty] private bool _isLegal = true;
+    [ObservableProperty] private string _legalitySummary = "";
+    [ObservableProperty] private string _legalityReport = "";
+    [ObservableProperty] private bool _isBusy;
+
+    private void ScheduleLegality()
+    {
+        _legalityCts?.Cancel();
+        var cts = _legalityCts = new CancellationTokenSource();
+        var pk = _pk.Clone();
+        if (pk.Species == 0)
+        {
+            IsLegal = true;
+            LegalitySummary = "";
+            LegalityReport = "";
+            return;
+        }
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(250, cts.Token);
+            var la = new LegalityAnalysis(pk);
+            var report = la.Report(PKHeXRuntime.Language, true);
+            var valid = la.Valid;
+            if (cts.IsCancellationRequested)
+                return;
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                IsLegal = valid;
+                LegalitySummary = valid ? "적법" : "부적법";
+                LegalityReport = report;
+            });
+        }, cts.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+    }
+
+    // ───────── 기본 정보 ─────────
+    public ComboItem? Species
+    {
+        get => Find(SpeciesList, _pk.Species);
+        set
+        {
+            if (_loading || value is null || value.Value == _pk.Species)
+                return;
+            _pk.Species = (ushort)value.Value;
+            var forms = FormList.Count;
+            if (_pk.Form >= forms)
+                _pk.Form = 0;
+            if (!_pk.IsNicknamed)
+                _pk.ClearNickname();
+            _pk.SetSaneGender(_pk.Gender);
+            _pk.RefreshAbility(Math.Clamp(_pk.AbilityNumber >> 1, 0, 2));
+            OnPropertyChanged(string.Empty);
+            foreach (var m in Moves) m.Refresh();
+            RefreshDerived();
+        }
+    }
+
+    public string Nickname
+    {
+        get => _pk.Nickname;
+        set
+        {
+            if (_loading || value == _pk.Nickname)
+                return;
+            _pk.SetNickname(value);
+            Touch(nameof(Nickname), nameof(IsNicknamed));
+        }
+    }
+
+    public bool IsNicknamed
+    {
+        get => _pk.IsNicknamed;
+        set
+        {
+            if (_loading || value == _pk.IsNicknamed)
+                return;
+            if (value) _pk.IsNicknamed = true;
+            else _pk.ClearNickname();
+            Touch(nameof(Nickname), nameof(IsNicknamed));
+        }
+    }
+
+    public int Level
+    {
+        get => _pk.CurrentLevel;
+        set
+        {
+            if (_loading) return;
+            var lv = (byte)Math.Clamp(value, 1, 100);
+            if (lv == _pk.CurrentLevel) return;
+            _pk.CurrentLevel = lv;
+            Touch(nameof(Level), nameof(EXP));
+        }
+    }
+
+    public uint EXP
+    {
+        get => _pk.EXP;
+        set
+        {
+            if (_loading || value == _pk.EXP) return;
+            _pk.EXP = Math.Min(value, Experience.GetEXP(100, _pk.PersonalInfo.EXPGrowth));
+            _pk.Stat_Level = _pk.CurrentLevel;
+            Touch(nameof(Level), nameof(EXP));
+        }
+    }
+
+    public ComboItem? Nature
+    {
+        get => Find(NatureList, (int)_pk.Nature);
+        set
+        {
+            if (_loading || value is null) return;
+            var old = _pk.Nature;
+            _pk.Nature = (Core.Nature)value.Value;
+            if (_pk.Format < 8 || _pk.StatAlignment == old)
+                _pk.StatAlignment = _pk.Nature;
+            if (_pk.Format <= 4) // 3~4세대는 성격이 PID 에 묶여 있음
+                _pk.SetPIDNature(_pk.Nature);
+            Touch(nameof(Nature), nameof(StatNature));
+        }
+    }
+
+    public bool HasStatNature => _pk.Format >= 8;
+    public ComboItem? StatNature
+    {
+        get => Find(NatureList, (int)_pk.StatAlignment);
+        set
+        {
+            if (_loading || value is null) return;
+            _pk.StatAlignment = (Core.Nature)value.Value;
+            Touch(nameof(StatNature));
+        }
+    }
+
+    public bool HasForms => FormList.Count > 1;
+    public int Form
+    {
+        get => _pk.Form;
+        set
+        {
+            if (_loading || value < 0 || value == _pk.Form) return;
+            _pk.Form = (byte)value;
+            _pk.RefreshAbility(Math.Clamp(_pk.AbilityNumber >> 1, 0, 2));
+            OnPropertyChanged(nameof(AbilityList));
+            OnPropertyChanged(nameof(AbilityIndex));
+            Touch(nameof(Form), nameof(HasFormArgument));
+        }
+    }
+
+    public bool HasFormArgument => _pk is IFormArgument && FormArgumentUtil.GetFormArgumentMax(_pk.Species, _pk.Form, _pk.Context) > 0;
+    public uint FormArgument
+    {
+        get => _pk is IFormArgument f ? f.FormArgument : 0;
+        set
+        {
+            if (_loading || _pk is not IFormArgument f) return;
+            f.FormArgument = value;
+            Touch(nameof(FormArgument));
+        }
+    }
+
+    public ComboItem? HeldItem
+    {
+        get => Find(ItemList, _pk.HeldItem);
+        set
+        {
+            if (_loading || value is null) return;
+            _pk.HeldItem = value.Value;
+            Touch(nameof(HeldItem));
+        }
+    }
+
+    public int AbilityIndex
+    {
+        get
+        {
+            var n = _pk.AbilityNumber;
+            if (n != 0)
+                return n == 4 ? 2 : n >> 1;
+            var list = AbilityList;
+            for (int i = 0; i < list.Count; i++)
+                if (list[i].Value == _pk.Ability) return i;
+            return 0;
+        }
+        set
+        {
+            if (_loading || value < 0) return;
+            _pk.RefreshAbility(value);
+            Touch(nameof(AbilityIndex));
+        }
+    }
+
+    public int Friendship
+    {
+        get => _pk.CurrentFriendship;
+        set
+        {
+            if (_loading) return;
+            _pk.CurrentFriendship = (byte)Math.Clamp(value, 0, 255);
+            Touch(nameof(Friendship));
+        }
+    }
+
+    public bool IsEgg
+    {
+        get => _pk.IsEgg;
+        set
+        {
+            if (_loading || value == _pk.IsEgg) return;
+            _pk.IsEgg = value;
+            if (value && !_pk.IsNicknamed) _pk.IsNicknamed = true;
+            if (!value) _pk.ClearNickname();
+            Touch(nameof(IsEgg), nameof(Nickname), nameof(IsNicknamed));
+        }
+    }
+
+    public ComboItem? Language
+    {
+        get => Find(LanguageList, _pk.Language);
+        set
+        {
+            if (_loading || value is null || value.Value == _pk.Language) return;
+            _pk.Language = value.Value;
+            if (!_pk.IsNicknamed) _pk.ClearNickname();
+            Touch(nameof(Language), nameof(Nickname));
+        }
+    }
+
+    public ComboItem? Ball
+    {
+        get => Find(BallList, _pk.Ball);
+        set
+        {
+            if (_loading || value is null) return;
+            _pk.Ball = (byte)value.Value;
+            Touch(nameof(Ball));
+        }
+    }
+
+    // 성별
+    public byte Gender => _pk.Gender;
+    public bool IsMale { get => _pk.Gender == 0; set { if (value) SetGender(0); } }
+    public bool IsFemale { get => _pk.Gender == 1; set { if (value) SetGender(1); } }
+    public bool IsGenderless { get => _pk.Gender == 2; set { if (value) SetGender(2); } }
+    public bool CanChangeGender => _pk.PersonalInfo.IsDualGender;
+
+    private void SetGender(byte g)
+    {
+        if (_loading || _pk.Gender == g || !CanChangeGender) return;
+        _pk.SetSaneGender(g);
+        Touch();
+    }
+
+    // PID / 이로치
+    public string PID
+    {
+        get => _pk.PID.ToString("X8");
+        set
+        {
+            if (_loading) return;
+            if (uint.TryParse(value, System.Globalization.NumberStyles.HexNumber, null, out var v) && v != _pk.PID)
+            {
+                _pk.PID = v;
+                if (_pk.Format >= 6 && _pk.Generation is 3 or 4 or 5)
+                    _pk.EncryptionConstant = v;
+                Touch();
+            }
+        }
+    }
+
+    public string EncryptionConstant
+    {
+        get => _pk.EncryptionConstant.ToString("X8");
+        set
+        {
+            if (_loading) return;
+            if (uint.TryParse(value, System.Globalization.NumberStyles.HexNumber, null, out var v))
+            {
+                _pk.EncryptionConstant = v;
+                Touch();
+            }
+        }
+    }
+
+    public bool IsShiny => _pk.IsShiny;
+
+    [RelayCommand]
+    private void ToggleShiny()
+    {
+        _pk.SetIsShiny(!_pk.IsShiny);
+        Touch();
+    }
+
+    [RelayCommand]
+    private void RandomizePID()
+    {
+        _pk.SetPIDGender(_pk.Gender);
+        Touch();
+    }
+
+    // ───────── 능력치 ─────────
+    public ObservableCollection<StatRowViewModel> Stats { get; }
+    public int MaxIV => _pk.MaxIV;
+    public int MaxEV => _pk.MaxEV;
+    public int IVTotal => _pk.IVTotal;
+    public int EVTotal => _pk.EVTotal;
+    public string HiddenPower
+    {
+        get
+        {
+            if (_pk.Format > 7 || _pk.Species == 0) return "";
+            Span<int> ivs = stackalloc int[6];
+            _pk.GetIVs(ivs);
+            return $"잠재파워: {GameInfo.Strings.types[1 + Core.HiddenPower.GetType(ivs, _pk.Context)]}";
+        }
+    }
+
+    public bool HasTeraType => _pk is ITeraType;
+    public ComboItem? TeraType
+    {
+        get => _pk is ITeraType t ? Find(TeraTypeList, (int)t.TeraTypeOriginal) : null;
+        set
+        {
+            if (_loading || value is null || _pk is not ITeraType t) return;
+            t.TeraTypeOriginal = (MoveType)value.Value;
+            t.TeraTypeOverride = (MoveType)TeraTypeUtil.OverrideNone;
+            Touch(nameof(TeraType));
+        }
+    }
+
+    [RelayCommand]
+    private void MaxIVs()
+    {
+        Span<int> ivs = stackalloc int[6];
+        ivs.Fill(_pk.MaxIV);
+        _pk.SetIVs(ivs);
+        Touch();
+    }
+
+    [RelayCommand]
+    private void ClearEVs()
+    {
+        Span<int> evs = stackalloc int[6];
+        _pk.SetEVs(evs);
+        Touch();
+    }
+
+    // ───────── 기술 ─────────
+    public ObservableCollection<MoveSlotViewModel> Moves { get; }
+    public ObservableCollection<MoveSlotViewModel> Relearn { get; }
+    public bool HasRelearn => _pk.Format >= 6;
+
+    [RelayCommand]
+    private void SuggestMoves()
+    {
+        if (_pk.Species == 0) return;
+        _pk.SetMoveset();
+        _pk.HealPP();
+        foreach (var m in Moves) m.Refresh();
+        Touch();
+    }
+
+    [RelayCommand]
+    private void SuggestRelearn()
+    {
+        if (_pk.Species == 0 || _pk.Format < 6) return;
+        var la = new LegalityAnalysis(_pk);
+        Span<ushort> moves = stackalloc ushort[4];
+        la.GetSuggestedRelearnMoves(moves);
+        _pk.SetRelearnMoves(moves);
+        foreach (var m in Relearn) m.Refresh();
+        Touch();
+    }
+
+    // ───────── 트레이너 / 만난 곳 ─────────
+    public string OriginalTrainer
+    {
+        get => _pk.OriginalTrainerName;
+        set
+        {
+            if (_loading || value == _pk.OriginalTrainerName) return;
+            _pk.OriginalTrainerName = value;
+            Touch(nameof(OriginalTrainer));
+        }
+    }
+
+    public uint DisplayTID
+    {
+        get => _pk.DisplayTID;
+        set { if (_loading) return; _pk.DisplayTID = value; Touch(nameof(DisplayTID)); }
+    }
+
+    public uint DisplaySID
+    {
+        get => _pk.DisplaySID;
+        set { if (_loading) return; _pk.DisplaySID = value; Touch(nameof(DisplaySID)); }
+    }
+
+    public bool OTFemale
+    {
+        get => _pk.OriginalTrainerGender == 1;
+        set { if (_loading) return; _pk.OriginalTrainerGender = (byte)(value ? 1 : 0); Touch(nameof(OTFemale)); }
+    }
+
+    public ComboItem? Version
+    {
+        get => Find(VersionList, (int)_pk.Version);
+        set
+        {
+            if (_loading || value is null) return;
+            _pk.Version = (GameVersion)value.Value;
+            OnPropertyChanged(nameof(MetLocationList));
+            OnPropertyChanged(nameof(MetLocation));
+            Touch(nameof(Version));
+        }
+    }
+
+    public ComboItem? MetLocation
+    {
+        get => Find(MetLocationList, _pk.MetLocation);
+        set
+        {
+            if (_loading || value is null) return;
+            _pk.MetLocation = (ushort)value.Value;
+            Touch(nameof(MetLocation));
+        }
+    }
+
+    public int MetLevel
+    {
+        get => _pk.MetLevel;
+        set { if (_loading) return; _pk.MetLevel = (byte)Math.Clamp(value, 0, 100); Touch(nameof(MetLevel)); }
+    }
+
+    public DateTimeOffset? MetDate
+    {
+        get => _pk.MetDate is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue)) : null;
+        set
+        {
+            if (_loading || value is null) return;
+            _pk.MetDate = DateOnly.FromDateTime(value.Value.Date);
+            Touch(nameof(MetDate));
+        }
+    }
+
+    [RelayCommand]
+    private void ApplySaveTrainer()
+    {
+        if (Sav is not { } sav) return;
+        _pk.OriginalTrainerName = sav.OT;
+        _pk.OriginalTrainerGender = sav.Gender;
+        _pk.ID32 = sav.ID32;
+        if (_pk.Language == 0) _pk.Language = sav.Language;
+        OnPropertyChanged(string.Empty);
+        RefreshDerived();
+    }
+
+    // ───────── ALM ─────────
+    [RelayCommand]
+    private async Task Legalize()
+    {
+        if (_pk.Species == 0) return;
+        IsBusy = true;
+        try
+        {
+            ITrainerInfo tr = Sav ?? TrainerSettings.GetSavedTrainerData(_pk.Context);
+            var src = _pk.Clone();
+            var result = await Task.Run(() => tr.Legalize(src));
+            Load(result);
+            _main.Toast(new LegalityAnalysis(result).Valid ? "ALM 적법화 완료!" : "적법화를 시도했지만 아직 부적법 항목이 있어요.");
+        }
+        catch (Exception ex)
+        {
+            _main.Toast("적법화 실패: " + ex.Message, true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyShowdown()
+    {
+        if (_pk.Species == 0) return;
+        var text = ShowdownParsing.GetShowdownText(_pk, new BattleTemplateExportSettings(PKHeXRuntime.Language));
+        await _main.Files.SetClipboardAsync(text);
+        _main.Toast("쇼다운 세트를 클립보드에 복사했어요.");
+    }
+
+    [RelayCommand]
+    private void Reset()
+    {
+        if (Sav is { } sav) Load(sav.BlankPKM);
+    }
+}
+
+/// <summary>능력치 1줄 (HP/공격/…): 종족값, 개체값, 노력치, 실수치</summary>
+public sealed class StatRowViewModel(EditorViewModel owner, int index, string name) : ObservableObject
+{
+    // PKHeX 내부 순서: HP, 공격, 방어, 스피드, 특공, 특방  /  화면 순서: HP, 공격, 방어, 특공, 특방, 스피드
+    private static readonly int[] DisplayToInternal = [0, 1, 2, 4, 5, 3];
+
+    public static IEnumerable<StatRowViewModel> CreateAll(EditorViewModel o)
+    {
+        string[] names = ["HP", "공격", "방어", "특공", "특방", "스피드"];
+        for (int i = 0; i < 6; i++)
+            yield return new StatRowViewModel(o, DisplayToInternal[i], names[i]);
+    }
+
+    private PKM Pk => owner.Entity;
+    public string Name => name;
+
+    public int Base => index switch
+    {
+        0 => Pk.PersonalInfo.HP, 1 => Pk.PersonalInfo.ATK, 2 => Pk.PersonalInfo.DEF,
+        3 => Pk.PersonalInfo.SPE, 4 => Pk.PersonalInfo.SPA, _ => Pk.PersonalInfo.SPD,
+    };
+
+    public int IV
+    {
+        get => Pk.GetIV(index);
+        set
+        {
+            if (owner.IsLoading) return;
+            value = Math.Clamp(value, 0, Pk.MaxIV);
+            switch (index)
+            {
+                case 0: Pk.IV_HP = value; break;
+                case 1: Pk.IV_ATK = value; break;
+                case 2: Pk.IV_DEF = value; break;
+                case 3: Pk.IV_SPE = value; break;
+                case 4: Pk.IV_SPA = value; break;
+                default: Pk.IV_SPD = value; break;
+            }
+            owner.Touch();
+        }
+    }
+
+    public int EV
+    {
+        get => Pk.GetEV(index);
+        set
+        {
+            if (owner.IsLoading) return;
+            value = Math.Clamp(value, 0, Pk.MaxEV);
+            switch (index)
+            {
+                case 0: Pk.EV_HP = value; break;
+                case 1: Pk.EV_ATK = value; break;
+                case 2: Pk.EV_DEF = value; break;
+                case 3: Pk.EV_SPE = value; break;
+                case 4: Pk.EV_SPA = value; break;
+                default: Pk.EV_SPD = value; break;
+            }
+            owner.Touch();
+        }
+    }
+
+    public int Total => index switch
+    {
+        0 => Pk.Stat_HPMax, 1 => Pk.Stat_ATK, 2 => Pk.Stat_DEF,
+        3 => Pk.Stat_SPE, 4 => Pk.Stat_SPA, _ => Pk.Stat_SPD,
+    };
+
+    /// <summary>성격 보정: +1 상승, -1 하락, 0 무보정</summary>
+    public int NatureMod
+    {
+        get
+        {
+            if (index == 0) return 0;
+            var n = (int)Pk.StatAlignment;
+            if (n >= 25) return 0;
+            int up = n / 5, down = n % 5;
+            if (up == down) return 0;
+            int stat = index switch { 1 => 0, 2 => 1, 3 => 2, 4 => 3, _ => 4 }; // 공,방,스,특공,특방
+            return stat == up ? 1 : stat == down ? -1 : 0;
+        }
+    }
+
+    public bool IsUp => NatureMod > 0;
+    public bool IsDown => NatureMod < 0;
+    public double BaseRatio => Math.Min(1.0, Base / 200.0);
+
+    public void Refresh() => OnPropertyChanged(string.Empty);
+}
+
+/// <summary>기술 1칸</summary>
+public sealed class MoveSlotViewModel(EditorViewModel owner, int index, bool relearn) : ObservableObject
+{
+    private PKM Pk => owner.Entity;
+    public string Label => relearn ? $"떠올리기 {index + 1}" : $"기술 {index + 1}";
+
+    public ComboItem? Move
+    {
+        get
+        {
+            var id = relearn ? Pk.GetRelearnMove(index) : Pk.GetMove(index);
+            foreach (var m in owner.MoveList)
+                if (m.Value == id) return m;
+            return null;
+        }
+        set
+        {
+            if (owner.IsLoading || value is null) return;
+            if (relearn)
+            {
+                Pk.SetRelearnMove(index, (ushort)value.Value);
+            }
+            else
+            {
+                Pk.SetMove(index, (ushort)value.Value);
+                Pk.HealPPIndex(index);
+            }
+            Refresh();
+            owner.Touch();
+        }
+    }
+
+    public int PPUps
+    {
+        get => relearn ? 0 : index switch { 0 => Pk.Move1_PPUps, 1 => Pk.Move2_PPUps, 2 => Pk.Move3_PPUps, _ => Pk.Move4_PPUps };
+        set
+        {
+            if (owner.IsLoading || relearn) return;
+            value = Math.Clamp(value, 0, 3);
+            switch (index)
+            {
+                case 0: Pk.Move1_PPUps = value; break;
+                case 1: Pk.Move2_PPUps = value; break;
+                case 2: Pk.Move3_PPUps = value; break;
+                default: Pk.Move4_PPUps = value; break;
+            }
+            Pk.HealPPIndex(index);
+            Refresh();
+            owner.Touch();
+        }
+    }
+
+    public int PP => relearn ? 0 : Pk.GetMovePP(Pk.GetMove(index), PPUps);
+    public bool ShowPP => !relearn;
+    public void Refresh() => OnPropertyChanged(string.Empty);
+}

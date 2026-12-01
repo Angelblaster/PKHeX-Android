@@ -1,0 +1,330 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:core="using:PKHeX.Core"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.EditorView"
+             x:DataType="vm:EditorViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="AutoCompleteBox">
+      <Setter Property="FilterMode" Value="Contains" />
+      <Setter Property="MinimumPrefixLength" Value="1" />
+      <Setter Property="MaxDropDownHeight" Value="280" />
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel>
+    <!-- ── 요약 카드 ── -->
+    <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,10" Padding="14">
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+        <Border Width="104" Height="88" CornerRadius="16" Background="{DynamicResource SlotBackground}" Margin="0,0,14,0">
+          <Panel>
+            <Viewbox Stretch="Uniform" Margin="4">
+              <Image Source="{Binding Sprite}" Width="68" Height="56" />
+            </Viewbox>
+            <Image Source="{Binding BallSprite}" Width="24" Height="24" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4" />
+            <Image Source="{Binding ItemSprite}" Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" />
+            <PathIcon Data="{StaticResource IconStar}" Foreground="#FFB020" Width="16" Height="16"
+                      HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" IsVisible="{Binding IsShiny}" />
+          </Panel>
+        </Border>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+          <TextBlock Classes="h1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="caption" Text="{Binding FormatInfo}" />
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Border Classes="chip" Background="#1A22A867" IsVisible="{Binding IsLegal}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{StaticResource Good}" />
+                <TextBlock Text="{Binding LegalitySummary}" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource Good}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="chip" Background="#1AE5484D" IsVisible="{Binding !IsLegal}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{StaticResource IconError}" Width="14" Height="14" Foreground="{StaticResource Bad}" />
+                <TextBlock Text="{Binding LegalitySummary}" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource Bad}" />
+              </StackPanel>
+            </Border>
+            <ProgressBar IsIndeterminate="True" Width="60" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+        <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0" ItemSpacing="8" LineSpacing="8">
+          <Button Classes="primary" Command="{Binding LegalizeCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconMagic}" Foreground="White" />
+              <TextBlock Text="ALM 적법화" Foreground="White" />
+            </StackPanel>
+          </Button>
+          <Button Classes="tonal" Command="{Binding ToggleShinyCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconStar}" />
+              <TextBlock Text="이로치" Foreground="{DynamicResource Brand}" x:Name="ShinyLabel" />
+            </StackPanel>
+          </Button>
+          <Button Classes="tonal" Command="{Binding CopyShowdownCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconCopy}" />
+              <TextBlock Text="쇼다운 복사" Foreground="{DynamicResource Brand}" />
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+      </Grid>
+    </Border>
+
+    <!-- ── 편집 탭 ── -->
+    <Border Classes="card" Padding="6,4,6,6">
+      <TabControl Classes="pill">
+
+        <!-- 기본 -->
+        <TabItem Header="기본">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <c:AdaptiveGrid Margin="10,8,10,16" MinItemWidth="150">
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+                <TextBlock Classes="label" Text="종류" />
+                <AutoCompleteBox ItemsSource="{Binding SpeciesList}" SelectedItem="{Binding Species}"
+                                 ValueMemberBinding="{Binding Text, x:DataType=core:ComboItem}" Watermark="포켓몬 이름 검색" />
+              </StackPanel>
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+                <TextBlock Classes="label" Text="닉네임" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding Nickname}" IsEnabled="{Binding IsNicknamed}" />
+                  <CheckBox Grid.Column="1" Content="사용" Margin="8,0,0,0" IsChecked="{Binding IsNicknamed}" />
+                </Grid>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="레벨" />
+                <TextBox Text="{Binding Level}" TextInputOptions.ContentType="Number" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="경험치" />
+                <TextBox Text="{Binding EXP}" TextInputOptions.ContentType="Number" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="성격" />
+                <ComboBox ItemsSource="{Binding NatureList}" SelectedItem="{Binding Nature}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding HasStatNature}">
+                <TextBlock Classes="label" Text="능력치 성격 (민트)" />
+                <ComboBox ItemsSource="{Binding NatureList}" SelectedItem="{Binding StatNature}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding HasForms}">
+                <TextBlock Classes="label" Text="폼" />
+                <ComboBox ItemsSource="{Binding FormList}" SelectedIndex="{Binding Form}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding HasFormArgument}">
+                <TextBlock Classes="label" Text="폼 인수" />
+                <TextBox Text="{Binding FormArgument}" TextInputOptions.ContentType="Number" />
+              </StackPanel>
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+                <TextBlock Classes="label" Text="지닌 물건" />
+                <AutoCompleteBox ItemsSource="{Binding ItemList}" SelectedItem="{Binding HeldItem}"
+                                 ValueMemberBinding="{Binding Text, x:DataType=core:ComboItem}" Watermark="(없음)" />
+              </StackPanel>
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+                <TextBlock Classes="label" Text="특성" />
+                <ComboBox ItemsSource="{Binding AbilityList}" SelectedIndex="{Binding AbilityIndex}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="몬스터볼" />
+                <ComboBox ItemsSource="{Binding BallList}" SelectedItem="{Binding Ball}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="친밀도" />
+                <TextBox Text="{Binding Friendship}" TextInputOptions.ContentType="Number" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="국적 (언어)" />
+                <ComboBox ItemsSource="{Binding LanguageList}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="알" />
+                <ToggleSwitch IsChecked="{Binding IsEgg}" OnContent="알 상태" OffContent="아님" />
+              </StackPanel>
+              <StackPanel c:AdaptiveGrid.FullRow="True">
+                <TextBlock Classes="label" Text="성별" />
+                <StackPanel Orientation="Horizontal" Spacing="16" IsEnabled="{Binding CanChangeGender}">
+                  <RadioButton GroupName="gender" Content="♂ 수컷" IsChecked="{Binding IsMale}" />
+                  <RadioButton GroupName="gender" Content="♀ 암컷" IsChecked="{Binding IsFemale}" />
+                  <RadioButton GroupName="gender" Content="성별 없음" IsChecked="{Binding IsGenderless}" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="PID" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding PID}" FontFamily="monospace" MaxLength="8" />
+                  <Button Grid.Column="1" Classes="icon" Command="{Binding RandomizePIDCommand}" ToolTip.Tip="PID 다시 뽑기">
+                    <PathIcon Data="{StaticResource IconRefresh}" />
+                  </Button>
+                </Grid>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="암호화 상수 (EC)" />
+                <TextBox Text="{Binding EncryptionConstant}" FontFamily="monospace" MaxLength="8" />
+              </StackPanel>
+            </c:AdaptiveGrid>
+          </ScrollViewer>
+        </TabItem>
+
+        <!-- 능력치 -->
+        <TabItem Header="능력치">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10,8,10,16" Spacing="6">
+              <Grid ColumnDefinitions="58,*,72,72,56" Margin="0,0,0,2">
+                <TextBlock Classes="label" Text="" />
+                <TextBlock Grid.Column="1" Classes="label" Text="종족값" />
+                <TextBlock Grid.Column="2" Classes="label" Text="개체값" HorizontalAlignment="Center" />
+                <TextBlock Grid.Column="3" Classes="label" Text="노력치" HorizontalAlignment="Center" />
+                <TextBlock Grid.Column="4" Classes="label" Text="실수치" HorizontalAlignment="Right" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Stats}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StatRowViewModel">
+                    <Grid ColumnDefinitions="58,*,72,72,56" Margin="0,3">
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold"
+                                 Classes.up="{Binding IsUp}" Classes.down="{Binding IsDown}">
+                        <TextBlock.Styles>
+                          <Style Selector="TextBlock.up"><Setter Property="Foreground" Value="{StaticResource StatUp}" /></Style>
+                          <Style Selector="TextBlock.down"><Setter Property="Foreground" Value="{StaticResource StatDown}" /></Style>
+                        </TextBlock.Styles>
+                      </TextBlock>
+                      <Grid Grid.Column="1" ColumnDefinitions="30,*" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding Base}" FontSize="13" Classes="caption" VerticalAlignment="Center" />
+                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding BaseRatio}" Height="6" MinWidth="20" CornerRadius="3" VerticalAlignment="Center" />
+                      </Grid>
+                      <TextBox Grid.Column="2" Text="{Binding IV}" TextInputOptions.ContentType="Number" Margin="2,0" HorizontalContentAlignment="Center" />
+                      <TextBox Grid.Column="3" Text="{Binding EV}" TextInputOptions.ContentType="Number" Margin="2,0" HorizontalContentAlignment="Center" />
+                      <TextBlock Grid.Column="4" Text="{Binding Total}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="caption">
+                    <Run Text="개체값 합계 " /><Run Text="{Binding IVTotal}" FontWeight="Bold" />
+                    <Run Text="  ·  노력치 합계 " /><Run Text="{Binding EVTotal}" FontWeight="Bold" />
+                  </TextBlock>
+                  <TextBlock Classes="caption" Text="{Binding HiddenPower}" />
+                </StackPanel>
+              </Grid>
+              <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,4,0,0">
+                <Button Classes="tonal" Content="개체값 모두 최대" Command="{Binding MaxIVsCommand}" />
+                <Button Content="노력치 초기화" Command="{Binding ClearEVsCommand}" />
+              </WrapPanel>
+              <StackPanel IsVisible="{Binding HasTeraType}" Margin="0,10,0,0" MaxWidth="320" HorizontalAlignment="Left">
+                <TextBlock Classes="label" Text="테라스탈 타입" />
+                <ComboBox ItemsSource="{Binding TeraTypeList}" SelectedItem="{Binding TeraType}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" MinWidth="200" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+
+        <!-- 기술 -->
+        <TabItem Header="기술">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10,8,10,16" Spacing="8">
+              <ItemsControl ItemsSource="{Binding Moves}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MoveSlotViewModel">
+                    <StackPanel Margin="0,0,0,10">
+                      <TextBlock Classes="label" Text="{Binding Label}" />
+                      <Grid ColumnDefinitions="*,84,52">
+                        <AutoCompleteBox ItemsSource="{Binding $parent[UserControl].((vm:EditorViewModel)DataContext).MoveList}"
+                                         SelectedItem="{Binding Move}" FilterMode="Contains" MinimumPrefixLength="1"
+                                         ValueMemberBinding="{Binding Text, x:DataType=core:ComboItem}" Watermark="기술 검색" />
+                        <ComboBox Grid.Column="1" SelectedIndex="{Binding PPUps}" Margin="6,0,0,0" ToolTip.Tip="포인트업">
+                          <ComboBoxItem Content="+0" />
+                          <ComboBoxItem Content="+1" />
+                          <ComboBoxItem Content="+2" />
+                          <ComboBoxItem Content="+3" />
+                        </ComboBox>
+                        <TextBlock Grid.Column="2" Text="{Binding PP, StringFormat='PP {0}'}" Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      </Grid>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Classes="tonal" HorizontalAlignment="Left" Command="{Binding SuggestMovesCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IconMagic}" />
+                  <TextBlock Text="적법한 기술 추천" Foreground="{DynamicResource Brand}" />
+                </StackPanel>
+              </Button>
+
+              <StackPanel IsVisible="{Binding HasRelearn}" Spacing="4" Margin="0,12,0,0">
+                <TextBlock Classes="h2" Text="떠올리기 기술" />
+                <ItemsControl ItemsSource="{Binding Relearn}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><c:AdaptiveGrid MinItemWidth="160" MaxColumns="2" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MoveSlotViewModel">
+                      <AutoCompleteBox ItemsSource="{Binding $parent[UserControl].((vm:EditorViewModel)DataContext).MoveList}"
+                                       SelectedItem="{Binding Move}" FilterMode="Contains" MinimumPrefixLength="1"
+                                       ValueMemberBinding="{Binding Text, x:DataType=core:ComboItem}" Watermark="{Binding Label}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button HorizontalAlignment="Left" Content="떠올리기 기술 추천" Command="{Binding SuggestRelearnCommand}" Margin="0,6,0,0" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+
+        <!-- 트레이너 / 만난 곳 -->
+        <TabItem Header="트레이너">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <c:AdaptiveGrid Margin="10,8,10,16" MinItemWidth="150">
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+                <TextBlock Classes="label" Text="어버이 (OT)" />
+                <TextBox Text="{Binding OriginalTrainer}" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="ID (TID)" />
+                <TextBox Text="{Binding DisplayTID}" TextInputOptions.ContentType="Number" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="SID" />
+                <TextBox Text="{Binding DisplaySID}" TextInputOptions.ContentType="Number" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="어버이 성별" />
+                <ToggleSwitch IsChecked="{Binding OTFemale}" OnContent="여성" OffContent="남성" />
+              </StackPanel>
+              <StackPanel c:AdaptiveGrid.FullRow="True">
+                <Button Classes="tonal" HorizontalAlignment="Left" Content="세이브의 트레이너 정보로 맞추기" Command="{Binding ApplySaveTrainerCommand}" />
+              </StackPanel>
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+                <TextBlock Classes="label" Text="원래 게임" />
+                <ComboBox ItemsSource="{Binding VersionList}" SelectedItem="{Binding Version}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
+              </StackPanel>
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+                <TextBlock Classes="label" Text="만난 장소" />
+                <AutoCompleteBox ItemsSource="{Binding MetLocationList}" SelectedItem="{Binding MetLocation}"
+                                 ValueMemberBinding="{Binding Text, x:DataType=core:ComboItem}" Watermark="장소 검색" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="만난 레벨" />
+                <TextBox Text="{Binding MetLevel}" TextInputOptions.ContentType="Number" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="만난 날짜" />
+                <CalendarDatePicker SelectedDate="{Binding MetDate}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </c:AdaptiveGrid>
+          </ScrollViewer>
+        </TabItem>
+
+        <!-- 적법성 -->
+        <TabItem Header="적법성">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10,8,10,16" Spacing="10">
+              <TextBlock Classes="caption" Text="PKHeX 적법성 검사 결과예요. 부적법이면 'ALM 적법화'로 자동 수정을 시도할 수 있어요." />
+              <SelectableTextBlock Text="{Binding LegalityReport}" TextWrapping="Wrap" FontSize="13.5" LineHeight="21" />
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+      </TabControl>
+    </Border>
+  </DockPanel>
+</UserControl>

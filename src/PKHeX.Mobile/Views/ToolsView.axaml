@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             x:Class="PKHeX.Mobile.Views.ToolsView"
+             x:DataType="vm:ToolsViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="12">
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="h1" Text="쇼다운 세트 가져오기" />
+            <TextBlock Classes="caption" Text="쇼다운 텍스트를 붙여넣으면 ALM 이 적법한 포켓몬으로 만들어 줘요. 1마리면 편집기로, 여러 마리면 현재 박스의 빈 칸에 차례로 넣어요." />
+          </StackPanel>
+          <TextBox Text="{Binding ShowdownText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="180" MaxHeight="360"
+                   FontFamily="monospace" FontSize="13.5"
+                   Watermark="Garchomp @ Choice Scarf&#x0a;Ability: Rough Skin&#x0a;Tera Type: Ground&#x0a;EVs: 252 Atk / 4 SpD / 252 Spe&#x0a;Jolly Nature&#x0a;- Earthquake&#x0a;- Outrage" />
+          <Grid ColumnDefinitions="Auto,*">
+            <Button Command="{Binding PasteCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconPaste}" />
+                <TextBlock Text="붙여넣기" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Classes="primary" HorizontalAlignment="Stretch" Margin="8,0,0,0" Command="{Binding ImportCommand}" IsEnabled="{Binding !IsBusy}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconMagic}" Foreground="White" />
+                <TextBlock Text="적법하게 생성" Foreground="White" />
+              </StackPanel>
+            </Button>
+          </Grid>
+          <StackPanel Spacing="6" IsVisible="{Binding IsBusy}">
+            <ProgressBar IsIndeterminate="True" />
+            <TextBlock Classes="caption" Text="{Binding Progress}" HorizontalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="h2" Text="현재 박스" Margin="0" />
+          <UniformGrid Columns="2">
+            <Button Classes="tonal" HorizontalAlignment="Stretch" Margin="0,0,5,0" Command="{Binding LegalizeBoxCommand}" IsEnabled="{Binding !IsBusy}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconMagic}" />
+                <TextBlock Text="박스 일괄 적법화" Foreground="{DynamicResource Brand}" />
+              </StackPanel>
+            </Button>
+            <Button HorizontalAlignment="Stretch" Margin="5,0,0,0" Command="{Binding ExportBoxCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconCopy}" />
+                <TextBlock Text="쇼다운으로 복사" />
+              </StackPanel>
+            </Button>
+          </UniformGrid>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="h2" Text="정보" Margin="0" />
+          <TextBlock Classes="caption" Text="{Binding AlmVersion}" />
+          <TextBlock Classes="caption" Text="PKHeX (kwsch, GPL-3.0) · PKHeX-Plugins ALM/LiveHeX (santacrab2) 기반 비공식 안드로이드 포트" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

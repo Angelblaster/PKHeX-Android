@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:v="using:PKHeX.Mobile.Views"
+             x:Class="PKHeX.Mobile.Views.MainView"
+             x:DataType="vm:MainViewModel"
+             Background="{DynamicResource AppBackground}">
+
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <!-- ── 상단 바 ── -->
+    <Border Grid.Row="0" x:Name="HeaderBar" Background="{StaticResource HeaderGradient}" Padding="18,12,8,14">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Border Width="40" Height="40" CornerRadius="12" Background="#26FFFFFF" Margin="0,0,12,0" VerticalAlignment="Center">
+          <TextBlock Text="PK" FontWeight="Bold" FontSize="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+          <TextBlock Text="{Binding SaveTitle}" Foreground="White" FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding SaveSubtitle}" Foreground="#D9D3FF" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Classes="icon onDark" Command="{Binding OpenSaveCommand}" ToolTip.Tip="열기">
+            <PathIcon Data="{StaticResource IconFolder}" Foreground="White" />
+          </Button>
+          <Button Classes="icon onDark" Command="{Binding SaveFileCommand}" IsEnabled="{Binding HasSave}" ToolTip.Tip="저장">
+            <PathIcon Data="{StaticResource IconSave}" Foreground="White" />
+          </Button>
+          <Button Classes="icon onDark" ToolTip.Tip="메뉴">
+            <PathIcon Data="{StaticResource IconMore}" Foreground="White" />
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="새 빈 세이브 만들기…" Command="{Binding ToggleNewSaveMenuCommand}" />
+                <MenuItem Header="세이브 다른 이름으로 저장" Command="{Binding SaveAsCommand}" IsEnabled="{Binding HasSave}" />
+                <Separator />
+                <MenuItem Header="포켓몬 파일 열기 (pk*)" Command="{Binding OpenSaveCommand}" />
+                <MenuItem Header="편집 중인 포켓몬 내보내기" Command="{Binding ExportEntityCommand}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ── 본문: 폰은 한 화면씩, 태블릿은 박스 | 편집 2단 ── -->
+    <Grid Grid.Row="1" x:Name="ContentGrid" ColumnDefinitions="*,0">
+      <v:BoxView Grid.Column="0" x:Name="BoxPane" DataContext="{Binding Box}" Margin="12,12,6,12" />
+
+      <DockPanel Grid.Column="1" x:Name="RightPane" Margin="6,12,12,12">
+        <!-- 태블릿에서만 보이는 세그먼트 -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding IsWide}" Background="{DynamicResource ChipBackground}"
+                CornerRadius="12" Padding="4" Margin="0,0,0,10" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <RadioButton Classes="seg" GroupName="wideNav" Content="포켓몬 편집" IsChecked="{Binding IsEditorPage}" />
+            <RadioButton Classes="seg" GroupName="wideNav" Content="LiveHeX" IsChecked="{Binding IsLivePage}" />
+            <RadioButton Classes="seg" GroupName="wideNav" Content="ALM 도구" IsChecked="{Binding IsToolsPage}" />
+          </StackPanel>
+        </Border>
+        <Panel>
+          <v:EditorView DataContext="{Binding Editor}" x:Name="EditorPane" />
+          <v:LiveHexView DataContext="{Binding Live}" x:Name="LivePane" />
+          <v:ToolsView DataContext="{Binding Tools}" x:Name="ToolsPane" />
+        </Panel>
+      </DockPanel>
+    </Grid>
+
+    <!-- ── 하단 내비게이션 (폰) ── -->
+    <Border Grid.Row="2" x:Name="BottomNav" IsVisible="{Binding !IsWide}" Background="{DynamicResource NavBackground}"
+            BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0">
+      <UniformGrid Columns="4">
+        <RadioButton Classes="nav" GroupName="nav" Content="박스" Tag="{StaticResource IconBox}" IsChecked="{Binding IsBoxPage}" />
+        <RadioButton Classes="nav" GroupName="nav" Content="편집" Tag="{StaticResource IconEdit}" IsChecked="{Binding IsEditorPage}" />
+        <RadioButton Classes="nav" GroupName="nav" Content="LiveHeX" Tag="{StaticResource IconWifi}" IsChecked="{Binding IsLivePage}" />
+        <RadioButton Classes="nav" GroupName="nav" Content="ALM" Tag="{StaticResource IconMagic}" IsChecked="{Binding IsToolsPage}" />
+      </UniformGrid>
+    </Border>
+
+    <!-- ── 새 세이브 선택 시트 ── -->
+    <Panel Grid.Row="0" Grid.RowSpan="3" IsVisible="{Binding IsNewSaveMenuOpen}">
+      <Border Background="#88000000" PointerPressed="OnScrimPressed" />
+      <Border Classes="card" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Margin="20" Padding="18">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+            <TextBlock Classes="h1" Text="새 빈 세이브" />
+            <TextBlock Classes="caption" Text="세이브 없이 포켓몬을 만들거나 LiveHeX 로 바로 보낼 때 사용해요. (스위치 접속 시엔 게임을 자동으로 감지해요)" />
+          </StackPanel>
+          <Button DockPanel.Dock="Bottom" Content="닫기" HorizontalAlignment="Right" Margin="0,12,0,0" Command="{Binding ToggleNewSaveMenuCommand}" />
+          <ScrollViewer MaxHeight="420">
+            <ItemsControl ItemsSource="{Binding BlankGames}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:BlankGame">
+                  <Button Classes="tonal" Margin="4" HorizontalAlignment="Stretch" Content="{Binding Name}"
+                          Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).NewBlankCommand}"
+                          CommandParameter="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Panel>
+
+    <!-- ── 토스트 ── -->
+    <Border Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,16,18"
+            CornerRadius="14" Padding="16,12" MaxWidth="560"
+            Background="#2B2840" BoxShadow="0 4 18 0 #40000000"
+            IsVisible="{Binding ToastMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <PathIcon Data="{StaticResource IconError}" Foreground="#FF8A8D" Width="18" Height="18" IsVisible="{Binding ToastIsError}" />
+        <PathIcon Data="{StaticResource IconCheck}" Foreground="#7EE2B0" Width="18" Height="18" IsVisible="{Binding !ToastIsError}" />
+        <TextBlock Text="{Binding ToastMessage}" Foreground="White" TextWrapping="Wrap" MaxWidth="480" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+
+    <!-- ── 첫 실행 로딩 ── -->
+    <Border Grid.Row="0" Grid.RowSpan="3" Background="{DynamicResource AppBackground}" IsVisible="{Binding !IsReady}">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="14">
+        <ProgressBar IsIndeterminate="True" Width="180" />
+        <TextBlock Text="PKHeX 데이터를 불러오는 중…" Classes="caption" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

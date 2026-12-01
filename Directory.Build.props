@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <PKHeXDir>$(RepoRoot)external\PKHeX\</PKHeXDir>
+    <PluginsDir>$(RepoRoot)external\PKHeX-Plugins\</PluginsDir>
+  </PropertyGroup>
+</Project>
