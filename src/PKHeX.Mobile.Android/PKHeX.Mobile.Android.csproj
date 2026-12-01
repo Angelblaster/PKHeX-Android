@@ -5,8 +5,9 @@
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
     <ApplicationId>io.github.angelblaster.pkhexmobile</ApplicationId>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion Condition="'$(AppBuild)' != '0'">$(AppBuild)</ApplicationVersion>
+    <ApplicationVersion Condition="'$(AppBuild)' == '0'">1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(AppVersion).$(AppBuild)</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
     <!-- 대부분의 폰/태블릿은 arm64. 에뮬레이터용은 -p:RuntimeIdentifiers=android-x64 로 빌드 -->

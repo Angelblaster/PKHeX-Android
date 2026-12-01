@@ -5,6 +5,8 @@
     <LangVersion>latest</LangVersion>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <Version>$(AppVersion).$(AppBuild)</Version>
+    <InformationalVersion>$(AppVersion).$(AppBuild)</InformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>

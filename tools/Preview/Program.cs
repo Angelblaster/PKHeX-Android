@@ -78,7 +78,7 @@ AppBuilder.Configure<App>()
     .SetupWithoutStarting();
 
 
-async Task Shot(string name, double w, double h, Action<MainViewModel> setup, ThemeVariant? theme = null)
+async Task Shot(string name, double w, double h, Action<MainViewModel> setup, ThemeVariant? theme = null, int tab = -1)
 {
     var vm = new MainViewModel();
     while (!vm.IsReady) await Task.Delay(50);
@@ -87,6 +87,12 @@ async Task Shot(string name, double w, double h, Action<MainViewModel> setup, Th
     if (theme is not null) Application.Current!.RequestedThemeVariant = theme;
     window.Show();
     setup(vm);
+    if (tab >= 0)
+    {
+        for (int i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(40); }
+        foreach (var tc in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TabControl>())
+            tc.SelectedIndex = tab;
+    }
     for (int i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(40); }
     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     var frame = window.CaptureRenderedFrame();
@@ -108,6 +114,7 @@ Dispatcher.UIThread.Post(async () =>
         await Shot("phone_editor", 412, 915, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; });
         await Shot("phone_editor_bad", 412, 915, vm => { Pick(vm, 14); vm.Page = AppPage.Editor; });
         await Shot("phone_live", 412, 915, vm => vm.Page = AppPage.LiveHex);
+        await Shot("phone_extra", 412, 915, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, tab: 4);
         await Shot("phone_tools", 412, 915, vm => vm.Page = AppPage.Tools);
         await Shot("tablet_tools", 1280, 1000, vm => vm.Page = AppPage.Tools);
         await Shot("phone_box_dark", 412, 915, vm => Pick(vm, 4), ThemeVariant.Dark);

@@ -186,8 +186,8 @@
     <Setter Property="Padding" Value="0" />
   </Style>
   <Style Selector="TabControl.pill TabItem">
-    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontSize" Value="14.5" />
     <Setter Property="MinHeight" Value="40" />
-    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="Padding" Value="9,0" />
   </Style>
 </Styles>

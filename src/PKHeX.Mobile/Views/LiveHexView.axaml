@@ -106,6 +106,7 @@
         <StackPanel Spacing="6">
           <TextBlock Classes="h2" Text="준비물" Margin="0" />
           <TextBlock Classes="caption" Text="• 스위치: Atmosphère + sys-botbase 2.5 이상, 같은 와이파이에 연결" />
+          <TextBlock Classes="caption" Foreground="{StaticResource Bad}" Text="• SaltyNX · Tesla 오버레이 · 치트(dmnt)는 LiveHeX 와 충돌해요. 접속 전에 홈브류에서 꺼 주세요. (켜져 있으면 접속할 때 알려 드려요)" />
           <TextBlock Classes="caption" Text="• 지원: 레전즈 Z-A, 스칼렛·바이올렛, 레전드 아르세우스, BDSP, 소드·실드, 레츠고, 파이어레드·리프그린(NSO)" />
           <TextBlock Classes="caption" Text="• 3DS(NTR)는 해당 게임 세이브를 먼저 연 뒤 접속해 주세요." />
           <TextBlock Classes="caption" Text="• 세이브 없이 접속하면 게임을 감지해서 빈 세이브를 자동으로 만들어요." />

@@ -87,9 +87,10 @@ public sealed class LiveHexService
             var pk = sav.GetDecryptedPKM(data.ToArray());
             if (!IsValidSlot(pk))
             {
-                if (InjectionBase.CheckRAMShift(bot, out var err))
-                    throw new InvalidOperationException(err);
-                throw new InvalidOperationException("박스 데이터를 읽지 못했어요. 게임을 다시 시작해 보세요.");
+                var found = DetectInterference(nx);
+                if (found.Length != 0)
+                    throw new InvalidOperationException($"{string.Join(", ", found)} 이(가) 실행 중이라 메모리 주소가 어긋났어요.\n홈브류에서 종료하거나 끄고 스위치를 재부팅한 뒤 다시 접속해 주세요.");
+                throw new InvalidOperationException("박스 데이터를 읽지 못했어요.\n" + InterferenceHint);
             }
 
             _bot = bot;
@@ -124,6 +125,33 @@ public sealed class LiveHexService
         }
         com.Disconnect();
         throw new InvalidOperationException("호환되는 게임 버전을 찾지 못했어요.");
+    }
+
+    public const string InterferenceHint = "SaltyNX · Tesla 오버레이 · 치트(dmnt) 같은 홈브류가 켜져 있으면 LiveHeX 가 잘 안 돼요. 끄고 게임을 다시 실행해 보세요.";
+
+    /// <summary>LiveHeX 와 충돌하는 상주 프로그램 감지 (PC판은 Tesla/dmnt 만 검사 → SaltyNX 추가)</summary>
+    private static string[] DetectInterference(ICommunicatorNX nx)
+    {
+        (ulong Id, string Name)[] known =
+        [
+            (0x0000000000534C56, "SaltyNX"),
+            (0x420000000007E51A, "Tesla 오버레이(ovlloader)"),
+            (0x010000000000000D, "dmnt(치트)"),
+        ];
+        var list = new System.Collections.Generic.List<string>();
+        foreach (var (id, name) in known)
+        {
+            try
+            {
+                if (nx.IsProgramRunning(id))
+                    list.Add(name);
+            }
+            catch
+            {
+                // 검사 실패는 무시
+            }
+        }
+        return [.. list];
     }
 
     private static bool IsValidSlot(PKM pk) => pk.Species <= pk.MaxSpeciesID && pk.ChecksumValid &&
@@ -187,7 +215,7 @@ public sealed class LiveHexService
         var len = sav.BoxSlotCount * (RamOffsets.GetSlotSize(Bot.Version) + RamOffsets.GetGapSize(Bot.Version));
         var data = Bot.ReadBox(box, len);
         if (data.Length == 0)
-            throw new InvalidOperationException("박스를 읽지 못했어요.");
+            throw new InvalidOperationException("박스를 읽지 못했어요.\n" + InterferenceHint);
         sav.SetBoxBinary(data, box);
     }
 

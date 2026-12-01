@@ -31,6 +31,42 @@ public sealed partial class EditorViewModel : ViewModelBase
         Stats = new ObservableCollection<StatRowViewModel>(StatRowViewModel.CreateAll(this));
         Moves = new ObservableCollection<MoveSlotViewModel>(Enumerable.Range(0, 4).Select(i => new MoveSlotViewModel(this, i, false)));
         Relearn = new ObservableCollection<MoveSlotViewModel>(Enumerable.Range(0, 4).Select(i => new MoveSlotViewModel(this, i, true)));
+        Markings = new ObservableCollection<MarkingViewModel>(Enumerable.Range(0, 6).Select(i => new MarkingViewModel(this, i)));
+        OTMemory = new MemoryViewModel(this, false);
+        HTMemory = new MemoryViewModel(this, true);
+    }
+
+    // ───────── 기타: 마크 / 소유자 / 추억 ─────────
+    public ObservableCollection<MarkingViewModel> Markings { get; }
+    public MemoryViewModel OTMemory { get; }
+    public MemoryViewModel HTMemory { get; }
+    public bool HasMarkings => _pk is IAppliedMarkings { MarkingCount: > 0 };
+    public bool HasHandler => _pk.Format >= 6;
+
+    public string HandlerName
+    {
+        get => _pk.HandlingTrainerName;
+        set { if (_loading || value == _pk.HandlingTrainerName) return; _pk.HandlingTrainerName = value; Touch(nameof(HandlerName)); }
+    }
+
+    public int HandlerFriendship
+    {
+        get => _pk.HandlingTrainerFriendship;
+        set { if (_loading) return; _pk.HandlingTrainerFriendship = (byte)Math.Clamp(value, 0, 255); Touch(nameof(HandlerFriendship)); }
+    }
+
+    /// <summary>현재 소유자: false = 어버이(OT), true = 다른 트레이너(HT)</summary>
+    public bool IsWithHandler
+    {
+        get => _pk.CurrentHandler == 1;
+        set { if (_loading) return; _pk.CurrentHandler = (byte)(value ? 1 : 0); Touch(nameof(IsWithHandler)); }
+    }
+
+    private void RefreshExtras()
+    {
+        foreach (var m in Markings) m.Refresh();
+        OTMemory.Refresh();
+        HTMemory.Refresh();
     }
 
     public PKM Entity => _pk;
@@ -74,6 +110,7 @@ public sealed partial class EditorViewModel : ViewModelBase
         foreach (var s in Stats) s.Refresh();
         foreach (var m in Moves) m.Refresh();
         foreach (var m in Relearn) m.Refresh();
+        RefreshExtras();
         _loading = false;
         RefreshDerived();
     }
@@ -184,6 +221,7 @@ public sealed partial class EditorViewModel : ViewModelBase
             _pk.RefreshAbility(Math.Clamp(_pk.AbilityNumber >> 1, 0, 2));
             OnPropertyChanged(string.Empty);
             foreach (var m in Moves) m.Refresh();
+            RefreshExtras();
             RefreshDerived();
         }
     }

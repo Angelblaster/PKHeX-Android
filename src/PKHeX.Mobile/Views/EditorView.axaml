@@ -6,6 +6,33 @@
              x:Class="PKHeX.Mobile.Views.EditorView"
              x:DataType="vm:EditorViewModel">
 
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:MemoryViewModel">
+      <StackPanel IsVisible="{Binding IsAvailable}" Spacing="6">
+        <TextBlock Classes="h2" Text="{Binding Header}" Margin="0" />
+        <c:AdaptiveGrid MinItemWidth="150">
+          <StackPanel c:AdaptiveGrid.FullRow="True">
+            <TextBlock Classes="label" Text="추억" />
+            <ComboBox ItemsSource="{Binding MemoryList}" SelectedItem="{Binding Memory}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
+          </StackPanel>
+          <StackPanel c:AdaptiveGrid.FullRow="True" IsVisible="{Binding HasArgument}">
+            <TextBlock Classes="label" Text="대상" />
+            <AutoCompleteBox ItemsSource="{Binding ArgumentList}" SelectedItem="{Binding Argument}"
+                             ValueMemberBinding="{Binding Text, x:DataType=core:ComboItem}" Watermark="검색" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="label" Text="강도" />
+            <ComboBox ItemsSource="{Binding Intensities}" SelectedIndex="{Binding Intensity}" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="label" Text="기분" />
+            <ComboBox ItemsSource="{Binding Feelings}" SelectedIndex="{Binding Feeling}" />
+          </StackPanel>
+        </c:AdaptiveGrid>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
   <UserControl.Styles>
     <Style Selector="AutoCompleteBox">
       <Setter Property="FilterMode" Value="Contains" />
@@ -312,6 +339,53 @@
                 <CalendarDatePicker SelectedDate="{Binding MetDate}" HorizontalAlignment="Stretch" />
               </StackPanel>
             </c:AdaptiveGrid>
+          </ScrollViewer>
+        </TabItem>
+
+        <!-- 기타: 마크 / 소유자 / 추억 -->
+        <TabItem Header="기타">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10,8,10,16" Spacing="14">
+              <StackPanel IsVisible="{Binding HasMarkings}" Spacing="6">
+                <TextBlock Classes="h2" Text="마크" Margin="0" />
+                <TextBlock Classes="caption" Text="탭할 때마다 바뀌어요. (7세대 이후: 없음 → 파랑 → 빨강)" />
+                <ItemsControl ItemsSource="{Binding Markings}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MarkingViewModel">
+                      <Button Width="46" Height="46" Padding="0" CornerRadius="23" IsVisible="{Binding IsAvailable}"
+                              Command="{Binding CycleCommand}" Background="{DynamicResource SlotBackground}">
+                        <TextBlock Text="{Binding Shape}" FontSize="20" Foreground="{Binding Color}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <StackPanel IsVisible="{Binding HasHandler}" Spacing="6">
+                <TextBlock Classes="h2" Text="소유자" Margin="0" />
+                <c:AdaptiveGrid MinItemWidth="150">
+                  <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+                    <TextBlock Classes="label" Text="현재 소유자" />
+                    <ToggleSwitch IsChecked="{Binding IsWithHandler}" OnContent="다른 트레이너 (교환됨)" OffContent="어버이" />
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="소유자(HT) 이름" />
+                    <TextBox Text="{Binding HandlerName}" />
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="소유자 친밀도" />
+                    <TextBox Text="{Binding HandlerFriendship}" TextInputOptions.ContentType="Number" />
+                  </StackPanel>
+                </c:AdaptiveGrid>
+              </StackPanel>
+
+              <ContentControl Content="{Binding OTMemory}" />
+              <ContentControl Content="{Binding HTMemory}" />
+            </StackPanel>
           </ScrollViewer>
         </TabItem>
 

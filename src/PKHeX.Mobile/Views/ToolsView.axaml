@@ -117,6 +117,7 @@
       <Border Classes="card">
         <StackPanel Spacing="4">
           <TextBlock Classes="h2" Text="정보" Margin="0" />
+          <TextBlock Text="{Binding AppVersion}" FontWeight="SemiBold" />
           <TextBlock Classes="caption" Text="{Binding AlmVersion}" />
           <TextBlock Classes="caption" Text="PKHeX (kwsch, GPL-3.0) · PKHeX-Plugins ALM/LiveHeX (santacrab2) 기반 비공식 안드로이드 포트" />
         </StackPanel>
