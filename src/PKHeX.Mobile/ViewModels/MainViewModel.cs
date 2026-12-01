@@ -73,6 +73,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Box.ShowParty = false;
         Box.Reload();
         Live.OnSaveChanged();
+        Tools.OnSaveChanged();
         Editor.Load(sav.BlankPKM);
         OnPropertyChanged(nameof(SaveTitle));
     }

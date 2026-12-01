@@ -124,6 +124,145 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
         }
     }
 
+    // ───────── 살아있는 도감 ─────────
+    [ObservableProperty] private bool _dexIncludeForms;
+    [ObservableProperty] private bool _dexShiny;
+    [ObservableProperty] private bool _dexOverwrite;
+
+    [RelayCommand]
+    private async Task LivingDex()
+    {
+        if (main.Sav is not { } sav)
+        {
+            main.Toast("먼저 세이브를 열거나 새로 만들어 주세요.", true);
+            return;
+        }
+        IsBusy = true;
+        var max = sav.MaxSpeciesID;
+        using var poll = new System.Threading.CancellationTokenSource();
+        _ = Task.Run(async () =>
+        {
+            while (!poll.IsCancellationRequested)
+            {
+                var n = ModLogic.TrackingCount;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => Progress = $"살아있는 도감 생성 중… {n} / {max}");
+                await Task.Delay(300);
+            }
+        });
+        try
+        {
+            var cfg = new LivingDexConfig { IncludeForms = DexIncludeForms, SetShiny = DexShiny, SetAlpha = false, TransferVersion = sav.Version };
+            var dex = await Task.Run(() => sav.GenerateLivingDex(sav.Personal, cfg).ToList());
+            poll.Cancel();
+
+            int placed = 0, box = 0, slot = 0;
+            foreach (var pk in dex)
+            {
+                while (box < sav.BoxCount && !DexOverwrite && sav.GetBoxSlotAtIndex(box, slot).Species != 0)
+                    Advance(ref box, ref slot, sav.BoxSlotCount);
+                if (box >= sav.BoxCount)
+                    break;
+                sav.SetBoxSlotAtIndex(pk, box, slot);
+                placed++;
+                Advance(ref box, ref slot, sav.BoxSlotCount);
+            }
+            main.MarkDirty();
+            main.Box.Refresh();
+            var left = dex.Count - placed;
+            main.Toast(left == 0 ? $"도감 {placed}마리를 박스에 넣었어요." : $"{placed}마리를 넣었고, 박스가 모자라 {left}마리는 못 넣었어요.");
+        }
+        catch (Exception ex)
+        {
+            main.Toast("도감 생성 실패: " + ex.Message, true);
+        }
+        finally
+        {
+            poll.Cancel();
+            IsBusy = false;
+            Progress = "";
+        }
+    }
+
+    private static void Advance(ref int box, ref int slot, int perBox)
+    {
+        if (++slot < perBox) return;
+        slot = 0;
+        box++;
+    }
+
+    // ───────── 트레이너 정보 (세이브) ─────────
+    public bool HasSave => main.Sav is not null;
+
+    public void OnSaveChanged()
+    {
+        OnPropertyChanged(nameof(HasSave));
+        OnPropertyChanged(nameof(TrainerName));
+        OnPropertyChanged(nameof(TrainerTID));
+        OnPropertyChanged(nameof(TrainerSID));
+        OnPropertyChanged(nameof(TrainerFemale));
+        OnPropertyChanged(nameof(Money));
+        OnPropertyChanged(nameof(HasMoney));
+        OnPropertyChanged(nameof(PlayTime));
+    }
+
+    public string TrainerName
+    {
+        get => main.Sav?.OT ?? "";
+        set { if (main.Sav is { } s && s.OT != value) { s.OT = value; main.MarkDirty(); } }
+    }
+
+    public uint TrainerTID
+    {
+        get => main.Sav?.DisplayTID ?? 0;
+        set { if (main.Sav is { } s) { s.DisplayTID = value; main.MarkDirty(); } }
+    }
+
+    public uint TrainerSID
+    {
+        get => main.Sav?.DisplaySID ?? 0;
+        set { if (main.Sav is { } s) { s.DisplaySID = value; main.MarkDirty(); } }
+    }
+
+    public bool TrainerFemale
+    {
+        get => main.Sav?.Gender == 1;
+        set { if (main.Sav is { } s) { s.Gender = (byte)(value ? 1 : 0); main.MarkDirty(); } }
+    }
+
+    // 빈 세이브 등 일부 세이브는 소지금 블록이 없어 예외가 나므로 감쌈
+    public bool HasMoney
+    {
+        get
+        {
+            try { return main.Sav is { } s && s.MaxMoney > 0 && s.Money >= 0; }
+            catch (Exception) { return false; }
+        }
+    }
+
+    public uint Money
+    {
+        get
+        {
+            try { return main.Sav?.Money ?? 0; }
+            catch (Exception) { return 0; }
+        }
+        set
+        {
+            if (main.Sav is not { } s) return;
+            try { s.Money = Math.Min(value, (uint)s.MaxMoney); main.MarkDirty(); }
+            catch (Exception) { main.Toast("이 세이브는 소지금을 바꿀 수 없어요.", true); }
+            OnPropertyChanged();
+        }
+    }
+
+    public string PlayTime => main.Sav?.PlayTimeString ?? "";
+
+    [RelayCommand]
+    private void MaxMoney()
+    {
+        if (main.Sav is { } s) Money = (uint)s.MaxMoney;
+    }
+
     [RelayCommand]
     private async Task ExportBox()
     {

@@ -19,6 +19,23 @@ Directory.CreateDirectory(outDir);
 
 await PKHeXRuntime.InitializeAsync();
 
+if (Environment.GetEnvironmentVariable("DEXTEST") == "1")
+{
+    var dsav = BlankSaveFile.Get(GameVersion.SL, "앤젤", LanguageID.Korean);
+    PKHeXRuntime.OnSaveLoaded(dsav);
+    foreach (ushort sp in new ushort[] { 25, 1, 906, 445 })
+    {
+        var sw1 = System.Diagnostics.Stopwatch.StartNew();
+        var okk = dsav.GetRandomEncounter(sp, 0, false, false, out var rpk);
+        Console.WriteLine($"{sp}: {okk} {rpk?.Species} legal={(rpk is null ? false : new LegalityAnalysis(rpk).Valid)} {sw1.ElapsedMilliseconds}ms");
+    }
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var dex = dsav.GenerateLivingDex(dsav.Personal, new LivingDexConfig { TransferVersion = GameVersion.SL }).ToList();
+    var legal = dex.Count(p => new LegalityAnalysis(p).Valid);
+    Console.WriteLine($"LivingDex: {dex.Count} generated, {legal} legal, {sw.Elapsed.TotalSeconds:F0}s");
+    return;
+}
+
 // 데모 세이브: 스칼렛 빈 세이브 + ALM 으로 몇 마리 생성
 var sav = BlankSaveFile.Get(GameVersion.SL, "앤젤", LanguageID.Korean);
 string[] sets =
@@ -92,6 +109,7 @@ Dispatcher.UIThread.Post(async () =>
         await Shot("phone_editor_bad", 412, 915, vm => { Pick(vm, 14); vm.Page = AppPage.Editor; });
         await Shot("phone_live", 412, 915, vm => vm.Page = AppPage.LiveHex);
         await Shot("phone_tools", 412, 915, vm => vm.Page = AppPage.Tools);
+        await Shot("tablet_tools", 1280, 1000, vm => vm.Page = AppPage.Tools);
         await Shot("phone_box_dark", 412, 915, vm => Pick(vm, 4), ThemeVariant.Dark);
         // 태블릿 (가로, 1280x800dp) / 세로
         await Shot("tablet_land", 1280, 800, vm => Pick(vm, 2));

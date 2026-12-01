@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
              x:Class="PKHeX.Mobile.Views.ToolsView"
              x:DataType="vm:ToolsViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -52,6 +53,64 @@
               </StackPanel>
             </Button>
           </UniformGrid>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="h2" Text="살아있는 도감 만들기" Margin="0" />
+            <TextBlock Classes="caption" Text="이 게임에 나오는 포켓몬을 한 마리씩 적법하게 만들어 1번 박스부터 채워요. 시간이 좀 걸려요." />
+          </StackPanel>
+          <WrapPanel ItemSpacing="16" LineSpacing="4">
+            <CheckBox Content="폼 포함" IsChecked="{Binding DexIncludeForms}" />
+            <CheckBox Content="이로치" IsChecked="{Binding DexShiny}" />
+            <CheckBox Content="기존 포켓몬 덮어쓰기" IsChecked="{Binding DexOverwrite}" />
+          </WrapPanel>
+          <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding LivingDexCommand}" IsEnabled="{Binding !IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconBox}" />
+              <TextBlock Text="도감 생성" Foreground="{DynamicResource Brand}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding HasSave}">
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Data="{StaticResource IconPerson}" Width="20" Height="20" Foreground="{DynamicResource Brand}" />
+            <TextBlock Classes="h2" Text="세이브 트레이너 정보" Margin="0" />
+          </StackPanel>
+          <c:AdaptiveGrid MinItemWidth="140">
+            <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+              <TextBlock Classes="label" Text="이름" />
+              <TextBox Text="{Binding TrainerName}" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="label" Text="ID (TID)" />
+              <TextBox Text="{Binding TrainerTID}" TextInputOptions.ContentType="Number" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="label" Text="SID" />
+              <TextBox Text="{Binding TrainerSID}" TextInputOptions.ContentType="Number" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="label" Text="성별" />
+              <ToggleSwitch IsChecked="{Binding TrainerFemale}" OnContent="여성" OffContent="남성" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="label" Text="플레이 시간" />
+              <TextBlock Text="{Binding PlayTime}" FontSize="15" Margin="2,10,0,0" />
+            </StackPanel>
+            <StackPanel c:AdaptiveGrid.ColumnSpan="2" IsVisible="{Binding HasMoney}">
+              <TextBlock Classes="label" Text="소지금" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Text="{Binding Money}" TextInputOptions.ContentType="Number" />
+                <Button Grid.Column="1" Content="최대" Margin="8,0,0,0" Command="{Binding MaxMoneyCommand}" />
+              </Grid>
+            </StackPanel>
+          </c:AdaptiveGrid>
         </StackPanel>
       </Border>
 

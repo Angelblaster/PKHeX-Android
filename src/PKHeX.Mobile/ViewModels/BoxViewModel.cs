@@ -19,6 +19,9 @@ public sealed partial class BoxViewModel(MainViewModel main) : ViewModelBase
     [ObservableProperty] private SlotViewModel? _selected;
     [ObservableProperty] private string _boxSummary = "";
 
+    /// <summary>옮기기 모드: 선택한 칸을 다음에 탭한 칸과 맞바꿈 (모바일용 드래그 대체)</summary>
+    [ObservableProperty] private bool _moveMode;
+
     public bool HasSelection => Selected is not null;
     public int Columns => ShowParty ? 3 : main.Sav is SAV7b && !ShowParty ? 6 : 6;
 
@@ -119,6 +122,11 @@ public sealed partial class BoxViewModel(MainViewModel main) : ViewModelBase
     [RelayCommand]
     private void Tap(SlotViewModel slot)
     {
+        if (MoveMode && Selected is { } from && from != slot && main.Sav is { } msav)
+        {
+            Swap(msav, from.Index, slot.Index);
+            MoveMode = false;
+        }
         if (Selected is { } old) old.IsSelected = false;
         Selected = slot;
         slot.IsSelected = true;
@@ -127,6 +135,50 @@ public sealed partial class BoxViewModel(MainViewModel main) : ViewModelBase
             main.Editor.Load(slot.Entity!);
         else if (main.Sav is { } sav)
             main.Editor.Load(sav.BlankPKM);
+    }
+
+    [RelayCommand]
+    private void ToggleMove()
+    {
+        if (Selected is null)
+        {
+            main.Toast("먼저 옮길 칸을 선택해 주세요.");
+            return;
+        }
+        MoveMode = !MoveMode;
+        if (MoveMode)
+            main.Toast("바꿀 칸을 탭하세요.");
+    }
+
+    private static readonly EntityImportSettings Raw = EntityImportSettings.FromFlags(default);
+
+    private void Swap(SaveFile sav, int a, int b)
+    {
+        try
+        {
+            if (ShowParty)
+            {
+                if (a >= sav.PartyCount || b >= sav.PartyCount) return;
+                var pa = sav.GetPartySlotAtIndex(a);
+                var pb = sav.GetPartySlotAtIndex(b);
+                sav.SetPartySlotAtIndex(pb, a, Raw);
+                sav.SetPartySlotAtIndex(pa, b, Raw);
+            }
+            else
+            {
+                var pa = sav.GetBoxSlotAtIndex(CurrentBox, a);
+                var pb = sav.GetBoxSlotAtIndex(CurrentBox, b);
+                sav.SetBoxSlotAtIndex(pb, CurrentBox, a, Raw);
+                sav.SetBoxSlotAtIndex(pa, CurrentBox, b, Raw);
+            }
+            main.MarkDirty();
+            Refresh();
+            main.Toast($"{a + 1}번 ↔ {b + 1}번 칸을 바꿨어요.");
+        }
+        catch (Exception ex)
+        {
+            main.Toast("옮기기 실패: " + ex.Message, true);
+        }
     }
 
     [RelayCommand]

@@ -614,6 +614,24 @@ public sealed partial class EditorViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void SetAllRibbons()
+    {
+        if (_pk.Species == 0) return;
+        RibbonApplicator.SetAllValidRibbons(_pk);
+        Touch();
+        _main.Toast("달 수 있는 적법한 리본을 모두 달았어요.");
+    }
+
+    [RelayCommand]
+    private void RemoveRibbons()
+    {
+        if (_pk.Species == 0) return;
+        RibbonApplicator.RemoveAllValidRibbons(_pk);
+        Touch();
+        _main.Toast("리본을 모두 뗐어요.");
+    }
+
+    [RelayCommand]
     private async Task CopyShowdown()
     {
         if (_pk.Species == 0) return;

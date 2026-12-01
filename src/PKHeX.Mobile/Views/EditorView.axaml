@@ -320,6 +320,15 @@
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="10,8,10,16" Spacing="10">
               <TextBlock Classes="caption" Text="PKHeX 적법성 검사 결과예요. 부적법이면 'ALM 적법화'로 자동 수정을 시도할 수 있어요." />
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Classes="tonal" Command="{Binding SetAllRibbonsCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconRibbon}" />
+                    <TextBlock Text="적법한 리본 모두 달기" Foreground="{DynamicResource Brand}" />
+                  </StackPanel>
+                </Button>
+                <Button Content="리본 모두 떼기" Command="{Binding RemoveRibbonsCommand}" />
+              </WrapPanel>
               <SelectableTextBlock Text="{Binding LegalityReport}" TextWrapping="Wrap" FontSize="13.5" LineHeight="21" />
             </StackPanel>
           </ScrollViewer>

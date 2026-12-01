@@ -46,6 +46,7 @@
                 <Button.ContextFlyout>
                   <MenuFlyout>
                     <MenuItem Header="편집기로 열기" Command="{Binding $parent[UserControl].((vm:BoxViewModel)DataContext).OpenInEditorCommand}" CommandParameter="{Binding}" />
+                    <MenuItem Header="옮기기 (다음에 탭한 칸과 바꾸기)" Command="{Binding $parent[UserControl].((vm:BoxViewModel)DataContext).ToggleMoveCommand}" />
                     <MenuItem Header="편집 중인 포켓몬을 여기에 저장" Command="{Binding $parent[UserControl].((vm:BoxViewModel)DataContext).WriteEditorCommand}" />
                     <MenuItem Header="삭제" Command="{Binding $parent[UserControl].((vm:BoxViewModel)DataContext).DeleteSelectedCommand}" />
                   </MenuFlyout>
@@ -65,7 +66,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       <!-- 선택한 칸 동작 -->
-      <Grid ColumnDefinitions="*,*,Auto" Margin="3,10,3,0" IsEnabled="{Binding HasSelection}">
+      <Grid ColumnDefinitions="*,*,Auto,Auto" Margin="3,10,3,0" IsEnabled="{Binding HasSelection}">
         <Button Classes="tonal" HorizontalAlignment="Stretch" Margin="0,0,6,0"
                 Command="{Binding OpenInEditorCommand}" CommandParameter="{Binding Selected}">
           <StackPanel Orientation="Horizontal" Spacing="6">
@@ -79,7 +80,11 @@
             <TextBlock Text="이 칸에 저장" Foreground="White" />
           </StackPanel>
         </Button>
-        <Button Grid.Column="2" Classes="danger" Command="{Binding DeleteSelectedCommand}" ToolTip.Tip="삭제">
+        <Button Grid.Column="2" Classes.primary="{Binding MoveMode}" Command="{Binding ToggleMoveCommand}" Margin="0,0,6,0"
+                ToolTip.Tip="옮기기 (선택한 칸 ↔ 다음에 탭한 칸)">
+          <PathIcon Data="{StaticResource IconSwap}" />
+        </Button>
+        <Button Grid.Column="3" Classes="danger" Command="{Binding DeleteSelectedCommand}" ToolTip.Tip="삭제">
           <PathIcon Data="{StaticResource IconDelete}" Foreground="{DynamicResource Bad}" />
         </Button>
       </Grid>
