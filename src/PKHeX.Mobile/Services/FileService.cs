@@ -31,6 +31,25 @@ public sealed class FileService
         return new OpenedFile(ms.ToArray(), f.Name, f);
     }
 
+    public async Task<OpenedFile?> OpenImageAsync(string title)
+    {
+        if (Top?.StorageProvider is not { CanOpen: true } sp)
+            return null;
+        var files = await sp.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = [FilePickerFileTypes.ImageAll],
+        });
+        if (files.Count == 0)
+            return null;
+        var f = files[0];
+        await using var s = await f.OpenReadAsync();
+        using var ms = new MemoryStream();
+        await s.CopyToAsync(ms);
+        return new OpenedFile(ms.ToArray(), f.Name, f);
+    }
+
     public static async Task WriteAsync(IStorageFile file, ReadOnlyMemory<byte> data)
     {
         await using var s = await file.OpenWriteAsync();

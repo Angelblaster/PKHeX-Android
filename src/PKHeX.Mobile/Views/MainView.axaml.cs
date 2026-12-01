@@ -66,9 +66,10 @@ public partial class MainView : UserControl
     {
         if (_vm is null)
             return;
-        if (_vm.IsNewSaveMenuOpen)
+        if (_vm.IsNewSaveMenuOpen || _vm.IsBackgroundMenuOpen)
         {
             _vm.IsNewSaveMenuOpen = false;
+            _vm.IsBackgroundMenuOpen = false;
             e.Handled = true;
         }
         else if (!_vm.IsWide && _vm.Page != AppPage.Box)
@@ -108,6 +109,13 @@ public partial class MainView : UserControl
     {
         if (e.PropertyName is nameof(MainViewModel.Page) or nameof(MainViewModel.IsWide))
             UpdateLayoutMode();
+        else if (e.PropertyName is nameof(MainViewModel.BackgroundMode))
+            UpdateBackground();
+        else if (e.PropertyName is nameof(MainViewModel.CustomBackgroundVersion))
+        {
+            _customBg = null;
+            UpdateBackground();
+        }
     }
 
     private void UpdateLayoutMode()
@@ -141,6 +149,59 @@ public partial class MainView : UserControl
         EditorPane.IsVisible = page == AppPage.Editor;
         LivePane.IsVisible = page == AppPage.LiveHex;
         ToolsPane.IsVisible = page == AppPage.Tools;
+    }
+
+    private void OnBgScrimPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_vm is not null)
+            _vm.IsBackgroundMenuOpen = false;
+    }
+
+    // ───────── 배경 이미지 ─────────
+    private Avalonia.Media.Imaging.Bitmap? _customBg;
+
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        ActualThemeVariantChanged += (_, _) => UpdateBackground();
+        UpdateBackground();
+    }
+
+    private void UpdateBackground()
+    {
+        if (_vm is null)
+            return;
+        switch (_vm.BackgroundMode)
+        {
+            case 1:
+                var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+                var uri = new System.Uri($"avares://PKHeX.Mobile/Assets/Backgrounds/petal_{(dark ? "dark" : "light")}.jpg");
+                using (var st = Avalonia.Platform.AssetLoader.Open(uri))
+                    BgImage.Source = new Avalonia.Media.Imaging.Bitmap(st);
+                BgImage.IsVisible = true;
+                break;
+            case 2:
+                try
+                {
+                    if (_customBg is null && System.IO.File.Exists(Services.AppSettings.CustomBackgroundPath))
+                    {
+                        using var fs = System.IO.File.OpenRead(Services.AppSettings.CustomBackgroundPath);
+                        // 큰 사진도 메모리 걱정 없도록 폭 1600 으로 줄여서 읽음
+                        _customBg = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(fs, 1600);
+                    }
+                    BgImage.Source = _customBg;
+                    BgImage.IsVisible = _customBg is not null;
+                }
+                catch (System.Exception)
+                {
+                    BgImage.IsVisible = false;
+                }
+                break;
+            default:
+                BgImage.Source = null;
+                BgImage.IsVisible = false;
+                break;
+        }
     }
 
     private void OnScrimPressed(object? sender, PointerPressedEventArgs e)

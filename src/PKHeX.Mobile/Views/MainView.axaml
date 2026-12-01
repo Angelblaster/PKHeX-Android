@@ -8,6 +8,10 @@
 
   <Grid RowDefinitions="Auto,*,Auto">
 
+    <!-- ── 배경 (꽃잎 / 내 사진 / 끄기) ── -->
+    <Image Grid.Row="1" x:Name="BgImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+           Opacity="{Binding BackgroundOpacity}" IsHitTestVisible="False" />
+
     <!-- ── 상단 바 ── -->
     <Border Grid.Row="0" x:Name="HeaderBar" Background="{StaticResource HeaderGradient}" Padding="18,12,8,14">
       <Grid ColumnDefinitions="Auto,*,Auto">
@@ -30,6 +34,7 @@
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem Header="새 빈 세이브 만들기…" Command="{Binding ToggleNewSaveMenuCommand}" />
+                <MenuItem Header="배경 설정…" Command="{Binding ToggleBackgroundMenuCommand}" />
                 <MenuItem Header="세이브 다른 이름으로 저장" Command="{Binding SaveAsCommand}" IsEnabled="{Binding HasSave}" />
                 <Separator />
                 <MenuItem Header="포켓몬 파일 열기 (pk*)" Command="{Binding OpenSaveCommand}" />
@@ -99,6 +104,37 @@
             </ItemsControl>
           </ScrollViewer>
         </DockPanel>
+      </Border>
+    </Panel>
+
+    <!-- ── 배경 설정 시트 ── -->
+    <Panel Grid.Row="0" Grid.RowSpan="3" IsVisible="{Binding IsBackgroundMenuOpen}">
+      <Border Background="#66000000" PointerPressed="OnBgScrimPressed" />
+      <Border Classes="card" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460" Margin="20" Padding="18">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h1" Text="배경 설정" />
+            <TextBlock Classes="caption" Text="글씨가 잘 안 보이면 끄거나 진하기를 낮춰 주세요." />
+          </StackPanel>
+          <Border Background="{DynamicResource ChipBackground}" CornerRadius="12" Padding="4" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <RadioButton Classes="seg" GroupName="bg" Content="끄기" IsChecked="{Binding IsBgOff}" />
+              <RadioButton Classes="seg" GroupName="bg" Content="꽃잎" IsChecked="{Binding IsBgDefault}" />
+              <RadioButton Classes="seg" GroupName="bg" Content="내 사진" IsChecked="{Binding IsBgCustom}" IsEnabled="{Binding HasCustomBackground}" />
+            </StackPanel>
+          </Border>
+          <StackPanel Spacing="2" IsVisible="{Binding !IsBgOff}">
+            <TextBlock Classes="label" Text="배경 진하기" />
+            <Slider Minimum="0.1" Maximum="1" Value="{Binding BackgroundOpacity}" />
+          </StackPanel>
+          <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding PickBackgroundCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconFolder}" />
+              <TextBlock Text="갤러리에서 사진 고르기" Foreground="{DynamicResource Brand}" />
+            </StackPanel>
+          </Button>
+          <Button Content="닫기" HorizontalAlignment="Right" Command="{Binding ToggleBackgroundMenuCommand}" />
+        </StackPanel>
       </Border>
     </Panel>
 

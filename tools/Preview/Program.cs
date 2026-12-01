@@ -110,6 +110,9 @@ Dispatcher.UIThread.Post(async () =>
     try
     {
         // 폰 (세로, 약 412x915dp)
+        await Shot("s8u_port", 924, 1480, vm => { Pick(vm, 0); vm.Page = AppPage.LiveHex; });
+        await Shot("s8u_land", 1480, 924, vm => Pick(vm, 1));
+        await Shot("s8u_port_dark", 924, 1480, vm => Pick(vm, 2), ThemeVariant.Dark);
         await Shot("phone_box", 412, 915, vm => Pick(vm, 1));
         await Shot("phone_editor", 412, 915, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; });
         await Shot("phone_editor_bad", 412, 915, vm => { Pick(vm, 14); vm.Page = AppPage.Editor; });

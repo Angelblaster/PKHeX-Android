@@ -227,6 +227,72 @@ public sealed partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleNewSaveMenu() => IsNewSaveMenuOpen = !IsNewSaveMenuOpen;
 
+    // ───────── 배경 ─────────
+    [ObservableProperty] private bool _isBackgroundMenuOpen;
+
+    public int BackgroundMode
+    {
+        get => Settings.BackgroundMode;
+        set
+        {
+            if (Settings.BackgroundMode == value) return;
+            Settings.BackgroundMode = value;
+            Settings.Save();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsBgOff));
+            OnPropertyChanged(nameof(IsBgDefault));
+            OnPropertyChanged(nameof(IsBgCustom));
+        }
+    }
+
+    public bool IsBgOff { get => BackgroundMode == 0; set { if (value) BackgroundMode = 0; } }
+    public bool IsBgDefault { get => BackgroundMode == 1; set { if (value) BackgroundMode = 1; } }
+    public bool IsBgCustom { get => BackgroundMode == 2; set { if (value) BackgroundMode = File.Exists(AppSettings.CustomBackgroundPath) ? 2 : BackgroundMode; } }
+    public bool HasCustomBackground => File.Exists(AppSettings.CustomBackgroundPath);
+
+    public double BackgroundOpacity
+    {
+        get => Settings.BackgroundOpacity;
+        set
+        {
+            value = Math.Clamp(value, 0.1, 1.0);
+            if (Math.Abs(Settings.BackgroundOpacity - value) < 0.001) return;
+            Settings.BackgroundOpacity = value;
+            Settings.Save();
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>내 사진이 바뀔 때마다 증가 (뷰가 다시 읽도록)</summary>
+    [ObservableProperty] private int _customBackgroundVersion;
+
+    [RelayCommand]
+    private void ToggleBackgroundMenu() => IsBackgroundMenuOpen = !IsBackgroundMenuOpen;
+
+    [RelayCommand]
+    private async Task PickBackground()
+    {
+        try
+        {
+            var f = await Files.OpenImageAsync("배경 사진 고르기");
+            if (f is null) return;
+            Directory.CreateDirectory(AppSettings.DataDir);
+            await File.WriteAllBytesAsync(AppSettings.CustomBackgroundPath, f.Data);
+            CustomBackgroundVersion++;
+            OnPropertyChanged(nameof(HasCustomBackground));
+            if (BackgroundMode != 2)
+            {
+                BackgroundOpacity = 0.35; // 사진은 기본으로 연하게 (가독성)
+                BackgroundMode = 2;
+            }
+            Toast("배경 사진을 바꿨어요.");
+        }
+        catch (Exception ex)
+        {
+            Toast("사진을 불러오지 못했어요: " + ex.Message, true);
+        }
+    }
+
     // ───────── 화면 전환 (폰: 하단 탭 / 태블릿: 2단) ─────────
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBoxPage), nameof(IsEditorPage), nameof(IsLivePage), nameof(IsToolsPage))]
