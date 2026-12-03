@@ -20,6 +20,13 @@ Directory.CreateDirectory(outDir);
 
 await PKHeXRuntime.InitializeAsync();
 
+if (Environment.GetEnvironmentVariable("VERTEST") == "1")
+{
+    var v = ALMVersion.Versions;
+    Console.WriteLine($"Core {v.CoreVersionCurrent} / ALM {v.AlmVersionCurrent} → 불일치(기기에서 최신 확인 시): {ALMVersion.GetIsMismatch(v.CoreVersionCurrent, v.AlmVersionCurrent, v.CoreVersionCurrent)}");
+    return;
+}
+
 if (Environment.GetEnvironmentVariable("ECTEST") == "1")
 {
     // 암호화 상수 다시 뽑기 적법성 (앱과 같은 로직)

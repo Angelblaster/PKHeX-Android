@@ -116,6 +116,10 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
             main.Box.Refresh();
             main.Toast(count > 0 ? $"{count}마리를 적법화했어요." : "적법화가 필요한 포켓몬이 없어요.");
         }
+        catch (MissingMethodException)
+        {
+            main.Toast("적법화 실패: PKHeX 와 ALM 버전이 맞지 않아요. 앱 업데이트가 필요해요.", true);
+        }
         catch (Exception ex)
         {
             main.Toast("적법화 실패: " + ex.Message, true);

@@ -717,6 +717,10 @@ public sealed partial class EditorViewModel : ViewModelBase
             Load(result);
             _main.Toast(new LegalityAnalysis(result).Valid ? "ALM 적법화 완료!" : "적법화를 시도했지만 아직 부적법 항목이 있어요.");
         }
+        catch (MissingMethodException)
+        {
+            _main.Toast("적법화 실패: PKHeX 와 ALM 버전이 맞지 않아요. 앱 업데이트가 필요해요.", true);
+        }
         catch (Exception ex)
         {
             _main.Toast("적법화 실패: " + ex.Message, true);
