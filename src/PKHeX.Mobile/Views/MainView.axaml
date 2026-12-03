@@ -58,9 +58,18 @@
             <RadioButton Classes="seg" GroupName="wideNav" Content="포켓몬 편집" IsChecked="{Binding IsEditorPage}" />
             <RadioButton Classes="seg" GroupName="wideNav" Content="가방·도감" IsChecked="{Binding IsBagPage}" />
             <RadioButton Classes="seg" GroupName="wideNav" Content="LiveHeX" IsChecked="{Binding IsLivePage}" />
-            <RadioButton Classes="seg" GroupName="wideNav" Content="ALM 도구" IsChecked="{Binding IsToolsPage}" />
+            <RadioButton Classes="seg" GroupName="wideNav" Content="ALM · 소포" IsChecked="{Binding IsToolsPage}" />
           </StackPanel>
         </Border>
+        <!-- ALM / 이상한 소포 전환 -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding IsToolsPage}" Background="{DynamicResource ChipBackground}"
+                CornerRadius="12" Padding="4" Margin="0,0,0,10" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <RadioButton Classes="seg" GroupName="toolsSub" Content="ALM" IsChecked="{Binding IsAlmSub}" />
+            <RadioButton Classes="seg" GroupName="toolsSub" Content="이상한 소포" IsChecked="{Binding IsGiftSub}" />
+          </StackPanel>
+        </Border>
+
         <!-- 가방 / 도감 전환 -->
         <Border DockPanel.Dock="Top" IsVisible="{Binding IsBagPage}" Background="{DynamicResource ChipBackground}"
                 CornerRadius="12" Padding="4" Margin="0,0,0,10" HorizontalAlignment="Left">
@@ -75,6 +84,7 @@
           <v:ToolsView DataContext="{Binding Tools}" x:Name="ToolsPane" />
           <v:BagView DataContext="{Binding Bag}" x:Name="BagPane" />
           <v:DexView DataContext="{Binding Dex}" x:Name="DexPane" />
+          <v:GiftDbView DataContext="{Binding Gifts}" x:Name="GiftPane" />
         </Panel>
       </DockPanel>
     </Grid>

@@ -78,6 +78,7 @@ public static class SpriteProvider
     }
 
     public static Bitmap? GetBall(byte ball) => Load($"ball/_ball{ball}.png");
+    public static Bitmap? Egg => Load("pkm/a_egg.png");
     public static Bitmap? ShinyStar => Load("overlay/rare_icon_alt.png");
     public static Bitmap? ShinySquare => Load("overlay/rare_icon_alt_2.png");
     public static Bitmap? Alpha => Load("overlay/alpha.png");

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Linq;
@@ -120,6 +121,8 @@ async Task Shot(string name, double w, double h, Action<MainViewModel> setup, Th
             tc.SelectedIndex = tab;
     }
     for (int i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(40); }
+    for (int i = 0; i < 300 && vm.Gifts.IsLoading; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(50); }
+    for (int i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(40); }
     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     var frame = window.CaptureRenderedFrame();
     frame?.Save(Path.Combine(outDir, name + ".png"));
@@ -154,6 +157,58 @@ async Task DexTest()
         }
         catch (Exception ex) { Console.WriteLine($"[{g}] ERROR {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace?.Split('\n')[0]}"); }
     }
+}
+
+async Task GiftTest()
+{
+    var games = (Environment.GetEnvironmentVariable("GAMES") ?? "ZA,SL,PLA,BD,SW,GP,US,SN,OR,X,B2,W,HG,Pt,D").Split(',');
+    var gvm = new MainViewModel();
+    while (!gvm.IsReady) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+    int totalAll = 0, illegalAll = 0, failAll = 0;
+    foreach (var g in games)
+    {
+        var ver = Enum.Parse<GameVersion>(g);
+        SaveFile gsav;
+        try { gsav = BlankSaveFile.Get(ver, "ANGEL", LanguageID.Korean); }
+        catch (Exception ex) { Console.WriteLine($"[{g}] 빈 세이브 실패 {ex.Message}"); continue; }
+        gvm.SetSave(gsav, null, g);
+        var db = gvm.Gifts;
+        await db.EnsureLoadedAsync();
+        db.LegalOnly = false;
+        int flaggedLegal = db.Results.Count(r => r.IsLegal), mismatch = 0;
+        int legal = 0, illegal = 0, fail = 0;
+        var bad = new List<string>();
+        var byGen = new SortedDictionary<string, (int ok, int ng)>();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var row in db.Results)
+        {
+            PKM? pk;
+            string msg;
+            try { pk = db.CreateBest(row.Gift, out msg); }
+            catch (Exception ex) { pk = null; msg = ex.GetType().Name; }
+            if (pk is null) { fail++; if (bad.Count < 6) bad.Add($"변환실패:{row.Title}({msg})"); continue; }
+            var la = new LegalityAnalysis(pk);
+            if (la.Valid != row.IsLegal) mismatch++;
+            var key = row.Gift.Context == gsav.Context ? "같은세대" : $"{row.Gift.Generation}세대→";
+            var cur = byGen.GetValueOrDefault(key);
+            byGen[key] = la.Valid ? (cur.ok + 1, cur.ng) : (cur.ok, cur.ng + 1);
+            if (la.Valid) legal++;
+            else
+            {
+                illegal++;
+                if (row.Gift.Context == gsav.Context && bad.Count < 4)
+                {
+                    var line = string.Join(" / ", la.Report("ko").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Take(2));
+                    bad.Add($"[같은세대] {row.Title}[{row.Gift.Extension}#{row.Gift.CardID}]: {line}");
+                }
+            }
+        }
+        totalAll += db.Results.Count; illegalAll += illegal; failAll += fail;
+        Console.WriteLine($"[{g}] 이벤트 {db.Results.Count}개 → 적법 {legal}, 부적법 {illegal}, 변환실패 {fail} | '적법만 보기' 표시 {flaggedLegal}, 재생성 불일치 {mismatch} ({sw.Elapsed.TotalSeconds:F0}s)");
+        Console.WriteLine("     " + string.Join("  ", byGen.Select(kv => $"{kv.Key} {kv.Value.ok}/{kv.Value.ok + kv.Value.ng}")));
+        foreach (var b in bad) Console.WriteLine("     - " + b);
+    }
+    Console.WriteLine($"TOTAL {totalAll}, illegal {illegalAll}, fail {failAll}");
 }
 
 async Task BagTest()
@@ -198,6 +253,7 @@ Dispatcher.UIThread.Post(async () =>
     {
         if (Environment.GetEnvironmentVariable("BAGTEST") == "1") { await BagTest(); return; }
         if (Environment.GetEnvironmentVariable("DEXEDIT") == "1") { await DexTest(); return; }
+        if (Environment.GetEnvironmentVariable("GIFTTEST") == "1") { await GiftTest(); return; }
         // 폰 (세로, 약 412x915dp)
         var gsav = BlankSaveFile.Get(GameVersion.GD, "앤젤", LanguageID.Korean);
         PKHeXRuntime.OnSaveLoaded(gsav);
@@ -211,6 +267,8 @@ Dispatcher.UIThread.Post(async () =>
             vm.Bag.Selected = med;
             med.GiveAllCommand.Execute(null);
         }
+        await Shot("phone_gift", 412, 915, vm => { vm.Page = AppPage.Tools; vm.ToolsSub = 1; });
+        await Shot("s8u_gift", 924, 1480, vm => { vm.Page = AppPage.Tools; vm.ToolsSub = 1; vm.Gifts.ShowFilters = true; });
         await Shot("phone_dex", 412, 915, vm => { vm.Page = AppPage.Bag; vm.IsDexSub = true; vm.Dex.Rows[3].Caught = true; vm.Dex.Rows[6].Seen = true; });
         await Shot("s8u_dex", 924, 1480, vm => { vm.Page = AppPage.Bag; vm.IsDexSub = true; vm.Dex.SeenAllCommand.Execute(null); vm.Dex.Rows[0].Caught = true; });
         await Shot("phone_bag", 412, 915, BagSetup);

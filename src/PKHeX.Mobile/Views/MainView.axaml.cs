@@ -107,7 +107,7 @@ public partial class MainView : UserControl
 
     private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainViewModel.Page) or nameof(MainViewModel.IsWide) or nameof(MainViewModel.IsDexSub))
+        if (e.PropertyName is nameof(MainViewModel.Page) or nameof(MainViewModel.IsWide) or nameof(MainViewModel.IsDexSub) or nameof(MainViewModel.ToolsSub))
             UpdateLayoutMode();
         else if (e.PropertyName is nameof(MainViewModel.BackgroundMode))
             UpdateBackground();
@@ -148,7 +148,8 @@ public partial class MainView : UserControl
         ApplyInsets();
         EditorPane.IsVisible = page == AppPage.Editor;
         LivePane.IsVisible = page == AppPage.LiveHex;
-        ToolsPane.IsVisible = page == AppPage.Tools;
+        ToolsPane.IsVisible = page == AppPage.Tools && _vm.ToolsSub == 0;
+        GiftPane.IsVisible = page == AppPage.Tools && _vm.ToolsSub == 1;
         BagPane.IsVisible = page == AppPage.Bag && !_vm.IsDexSub;
         DexPane.IsVisible = page == AppPage.Bag && _vm.IsDexSub;
     }
