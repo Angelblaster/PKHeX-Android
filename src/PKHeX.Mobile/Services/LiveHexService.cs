@@ -221,6 +221,62 @@ public sealed class LiveHexService
 
     public void WriteBox(SaveFile sav, int box) => Bot.SendBox(sav.GetBoxBinary(box), box);
 
+    // ───────── 게임 데이터 블록 (가방·도감) ─────────
+    // PKHeX-Plugins 의 블록 표시 이름. PC판 LiveHeX '블록 편집'과 같은 이름을 씀.
+    public string[] ItemBlocks => _bot?.Injector switch
+    {
+        LPFRLG => ["Inventory"],
+        LPLGPE or null => [],
+        _ => ["Items"],
+    };
+
+    public string[] DexBlocks => _bot?.Injector switch
+    {
+        LPFRLG => ["Pokédex"],
+        LPBasic => ["Pokedex Base", "Pokedex Armor", "Pokedex Crown"],
+        LPPointer => ["Pokedex"],
+        _ => [],
+    };
+
+    /// <summary>스위치 RAM → 세이브 블록. 하나라도 실패하면 false.</summary>
+    public bool ReadBlocks(SaveFile sav, string[] names)
+    {
+        if (names.Length == 0) return false;
+        foreach (var name in names)
+        {
+            try
+            {
+                if (!Bot.Injector.ReadBlockFromString(Bot, sav, name, out _))
+                    return false;
+            }
+            catch (Exception)
+            {
+                return false; // 이 게임/버전에 없는 블록
+            }
+        }
+        return true;
+    }
+
+    /// <summary>세이브 블록 → 스위치 RAM. (반드시 같은 연결에서 먼저 읽은 블록만 쓸 것)</summary>
+    public void WriteBlocks(SaveFile sav, string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (Bot.Injector is LPBDSP)
+            {
+                // BDSP 는 세이브의 해당 속성(IDataIndirect) 데이터를 그대로 보냄 (PC판과 동일)
+                var obj = sav.GetType().GetProperty(name)?.GetValue(sav)
+                          ?? throw new InvalidOperationException($"{name} 블록을 찾지 못했어요.");
+                var data = obj is IDataIndirect d ? d.Data.ToArray() : throw new InvalidOperationException($"{name} 블록 형식이 달라요.");
+                Bot.Injector.WriteBlockFromString(Bot, name, data, obj);
+            }
+            else
+            {
+                Bot.Injector.WriteBlocksFromSAV(Bot, name, sav);
+            }
+        }
+    }
+
     public void Disconnect()
     {
         try { _bot?.com.Disconnect(); }

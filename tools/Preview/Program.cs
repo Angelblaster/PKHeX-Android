@@ -130,6 +130,32 @@ async Task Shot(string name, double w, double h, Action<MainViewModel> setup, Th
 
 void Pick(MainViewModel vm, int idx) => vm.Box.TapCommand.Execute(vm.Box.Slots[idx]);
 
+async Task DexTest()
+{
+    var games = new[] { GameVersion.ZA, GameVersion.SL, GameVersion.BD, GameVersion.SW, GameVersion.GP, GameVersion.US, GameVersion.OR, GameVersion.X, GameVersion.B2, GameVersion.HG, GameVersion.Pt, GameVersion.E, GameVersion.FR, GameVersion.GD, GameVersion.YW };
+    var dvm = new MainViewModel();
+    while (!dvm.IsReady) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+    foreach (var g in games)
+    {
+        try
+        {
+            var lang = g is GameVersion.YW ? LanguageID.English : LanguageID.Korean;
+            var dsav = BlankSaveFile.Get(g, "ANGEL", lang);
+            dvm.SetSave(dsav, null, g.ToString());
+            var d = dvm.Dex;
+            if (!d.HasDex) { Console.WriteLine($"[{g}] 도감 없음"); continue; }
+            d.CompleteAllCommand.Execute(null);
+            var full = d.Summary;
+            d.ClearAllCommand.Execute(null);
+            var cleared = d.Summary;
+            var row = d.Rows.First(r => r.Species == 25 || r.Species == d.Rows[0].Species);
+            row.Caught = true;
+            Console.WriteLine($"[{g}] 완성 → {full} | 지우기 → {cleared} | {row.Name} 잡음 → seen={dsav.GetSeen(row.Species)} caught={dsav.GetCaught(row.Species)} | 이로치완성지원={d.SupportsShiny}");
+        }
+        catch (Exception ex) { Console.WriteLine($"[{g}] ERROR {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace?.Split('\n')[0]}"); }
+    }
+}
+
 async Task BagTest()
 {
     // 가방 편집 왕복 테스트: BagViewModel 로 편집 → sav.Write() → 다시 읽어서 확인
@@ -171,6 +197,7 @@ Dispatcher.UIThread.Post(async () =>
     try
     {
         if (Environment.GetEnvironmentVariable("BAGTEST") == "1") { await BagTest(); return; }
+        if (Environment.GetEnvironmentVariable("DEXEDIT") == "1") { await DexTest(); return; }
         // 폰 (세로, 약 412x915dp)
         var gsav = BlankSaveFile.Get(GameVersion.GD, "앤젤", LanguageID.Korean);
         PKHeXRuntime.OnSaveLoaded(gsav);
@@ -184,6 +211,8 @@ Dispatcher.UIThread.Post(async () =>
             vm.Bag.Selected = med;
             med.GiveAllCommand.Execute(null);
         }
+        await Shot("phone_dex", 412, 915, vm => { vm.Page = AppPage.Bag; vm.IsDexSub = true; vm.Dex.Rows[3].Caught = true; vm.Dex.Rows[6].Seen = true; });
+        await Shot("s8u_dex", 924, 1480, vm => { vm.Page = AppPage.Bag; vm.IsDexSub = true; vm.Dex.SeenAllCommand.Execute(null); vm.Dex.Rows[0].Caught = true; });
         await Shot("phone_bag", 412, 915, BagSetup);
         await Shot("s8u_bag", 924, 1480, BagSetup);
         await Shot("s8u_gen2", 924, 1480, vm => { Pick(vm, 3); vm.Page = AppPage.Editor; }, useSav: gsav);

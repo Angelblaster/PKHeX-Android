@@ -107,7 +107,7 @@ public partial class MainView : UserControl
 
     private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainViewModel.Page) or nameof(MainViewModel.IsWide))
+        if (e.PropertyName is nameof(MainViewModel.Page) or nameof(MainViewModel.IsWide) or nameof(MainViewModel.IsDexSub))
             UpdateLayoutMode();
         else if (e.PropertyName is nameof(MainViewModel.BackgroundMode))
             UpdateBackground();
@@ -149,7 +149,8 @@ public partial class MainView : UserControl
         EditorPane.IsVisible = page == AppPage.Editor;
         LivePane.IsVisible = page == AppPage.LiveHex;
         ToolsPane.IsVisible = page == AppPage.Tools;
-        BagPane.IsVisible = page == AppPage.Bag;
+        BagPane.IsVisible = page == AppPage.Bag && !_vm.IsDexSub;
+        DexPane.IsVisible = page == AppPage.Bag && _vm.IsDexSub;
     }
 
     private void OnBgScrimPressed(object? sender, PointerPressedEventArgs e)

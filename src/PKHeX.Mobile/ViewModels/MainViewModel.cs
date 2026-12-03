@@ -25,6 +25,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public LiveHexViewModel Live { get; }
     public ToolsViewModel Tools { get; }
     public BagViewModel Bag { get; }
+    public DexViewModel Dex { get; }
 
     public MainViewModel()
     {
@@ -33,6 +34,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Live = new LiveHexViewModel(this);
         Tools = new ToolsViewModel(this);
         Bag = new BagViewModel(this);
+        Dex = new DexViewModel(this);
         _ = InitAsync();
     }
 
@@ -77,6 +79,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Live.OnSaveChanged();
         Tools.OnSaveChanged();
         Bag.Reload();
+        Dex.Reload();
         Editor.Load(sav.BlankPKM);
         OnPropertyChanged(nameof(SaveTitle));
     }
@@ -306,6 +309,12 @@ public sealed partial class MainViewModel : ViewModelBase
     public bool IsLivePage { get => Page == AppPage.LiveHex; set { if (value) Page = AppPage.LiveHex; } }
     public bool IsToolsPage { get => Page == AppPage.Tools; set { if (value) Page = AppPage.Tools; } }
     public bool IsBagPage { get => Page == AppPage.Bag; set { if (value) Page = AppPage.Bag; } }
+
+    /// <summary>가방·도감 페이지 안에서 도감을 보고 있는지</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBagSub))]
+    private bool _isDexSub;
+    public bool IsBagSub { get => !IsDexSub; set { if (value) IsDexSub = false; } }
 
     [RelayCommand]
     private void Navigate(AppPage page) => Page = page;

@@ -56,9 +56,17 @@
                 CornerRadius="12" Padding="4" Margin="0,0,0,10" HorizontalAlignment="Left">
           <StackPanel Orientation="Horizontal" Spacing="2">
             <RadioButton Classes="seg" GroupName="wideNav" Content="포켓몬 편집" IsChecked="{Binding IsEditorPage}" />
-            <RadioButton Classes="seg" GroupName="wideNav" Content="가방" IsChecked="{Binding IsBagPage}" />
+            <RadioButton Classes="seg" GroupName="wideNav" Content="가방·도감" IsChecked="{Binding IsBagPage}" />
             <RadioButton Classes="seg" GroupName="wideNav" Content="LiveHeX" IsChecked="{Binding IsLivePage}" />
             <RadioButton Classes="seg" GroupName="wideNav" Content="ALM 도구" IsChecked="{Binding IsToolsPage}" />
+          </StackPanel>
+        </Border>
+        <!-- 가방 / 도감 전환 -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding IsBagPage}" Background="{DynamicResource ChipBackground}"
+                CornerRadius="12" Padding="4" Margin="0,0,0,10" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <RadioButton Classes="seg" GroupName="bagDex" Content="가방" IsChecked="{Binding IsBagSub}" />
+            <RadioButton Classes="seg" GroupName="bagDex" Content="도감" IsChecked="{Binding IsDexSub}" />
           </StackPanel>
         </Border>
         <Panel>
@@ -66,6 +74,7 @@
           <v:LiveHexView DataContext="{Binding Live}" x:Name="LivePane" />
           <v:ToolsView DataContext="{Binding Tools}" x:Name="ToolsPane" />
           <v:BagView DataContext="{Binding Bag}" x:Name="BagPane" />
+          <v:DexView DataContext="{Binding Dex}" x:Name="DexPane" />
         </Panel>
       </DockPanel>
     </Grid>
@@ -76,7 +85,7 @@
       <UniformGrid Columns="5">
         <RadioButton Classes="nav" GroupName="nav" Content="박스" Tag="{StaticResource IconBox}" IsChecked="{Binding IsBoxPage}" />
         <RadioButton Classes="nav" GroupName="nav" Content="편집" Tag="{StaticResource IconEdit}" IsChecked="{Binding IsEditorPage}" />
-        <RadioButton Classes="nav" GroupName="nav" Content="가방" Tag="{StaticResource IconBag}" IsChecked="{Binding IsBagPage}" />
+        <RadioButton Classes="nav" GroupName="nav" Content="가방·도감" Tag="{StaticResource IconBag}" IsChecked="{Binding IsBagPage}" />
         <RadioButton Classes="nav" GroupName="nav" Content="LiveHeX" Tag="{StaticResource IconWifi}" IsChecked="{Binding IsLivePage}" />
         <RadioButton Classes="nav" GroupName="nav" Content="ALM" Tag="{StaticResource IconMagic}" IsChecked="{Binding IsToolsPage}" />
       </UniformGrid>

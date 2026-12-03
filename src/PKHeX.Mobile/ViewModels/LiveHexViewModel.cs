@@ -35,6 +35,80 @@ public sealed partial class LiveHexViewModel : ViewModelBase
     [ObservableProperty] private int _slotIndex;
 
     public bool IsDisconnected => !IsConnected;
+
+    // 이번 연결에서 실제로 읽어 온 블록만 다시 쓸 수 있게 (빈 세이브 데이터가 게임을 덮어쓰지 않도록)
+    [ObservableProperty] private bool _itemsLoaded;
+    [ObservableProperty] private bool _dexLoaded;
+    public bool CanLiveItems => IsConnected && _service.ItemBlocks.Length > 0;
+    public bool CanLiveDex => IsConnected && _service.DexBlocks.Length > 0;
+
+    partial void OnIsConnectedChanged(bool value)
+    {
+        ItemsLoaded = false;
+        DexLoaded = false;
+        OnPropertyChanged(nameof(CanLiveItems));
+        OnPropertyChanged(nameof(CanLiveDex));
+    }
+
+    [RelayCommand]
+    private async Task ReadItems()
+    {
+        if (_main.Sav is not { } sav) return;
+        bool ok = false;
+        if (await Run("가방 읽는 중…", () => ok = _service.ReadBlocks(sav, _service.ItemBlocks)) && ok)
+        {
+            ItemsLoaded = true;
+            _main.Bag.Reload();
+            _main.Toast("게임 가방을 불러왔어요. 고친 뒤 '스위치로 보내기'를 눌러 주세요.");
+        }
+        else if (!ok)
+        {
+            _main.Toast("이 게임/버전은 가방 읽기를 지원하지 않아요.", true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task WriteItems()
+    {
+        if (_main.Sav is not { } sav) return;
+        if (!ItemsLoaded)
+        {
+            _main.Toast("먼저 '스위치에서 읽기'로 게임 가방을 불러와 주세요.", true);
+            return;
+        }
+        if (await Run("가방 보내는 중…", () => _service.WriteBlocks(sav, _service.ItemBlocks)))
+            _main.Toast("가방을 게임에 반영했어요. 메뉴를 다시 열면 보여요.");
+    }
+
+    [RelayCommand]
+    private async Task ReadDex()
+    {
+        if (_main.Sav is not { } sav) return;
+        bool ok = false;
+        if (await Run("도감 읽는 중…", () => ok = _service.ReadBlocks(sav, _service.DexBlocks)) && ok)
+        {
+            DexLoaded = true;
+            _main.Dex.Reload();
+            _main.Toast("게임 도감을 불러왔어요.");
+        }
+        else if (!ok)
+        {
+            _main.Toast("이 게임/버전은 도감 읽기를 지원하지 않아요.", true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task WriteDex()
+    {
+        if (_main.Sav is not { } sav) return;
+        if (!DexLoaded)
+        {
+            _main.Toast("먼저 '스위치에서 읽기'로 게임 도감을 불러와 주세요.", true);
+            return;
+        }
+        if (await Run("도감 보내는 중…", () => _service.WriteBlocks(sav, _service.DexBlocks)))
+            _main.Toast("도감을 게임에 반영했어요.");
+    }
     public string StatusColor => IsConnected ? "#2EB872" : "#9A9AA8";
 
     public IReadOnlyList<int> BoxNumbers => Enumerable.Range(1, _main.Sav?.BoxCount is > 0 and var c ? c : 32).ToArray();
@@ -42,6 +116,8 @@ public sealed partial class LiveHexViewModel : ViewModelBase
 
     public void OnSaveChanged()
     {
+        ItemsLoaded = false;
+        DexLoaded = false;
         OnPropertyChanged(nameof(BoxNumbers));
         OnPropertyChanged(nameof(SlotNumbers));
     }

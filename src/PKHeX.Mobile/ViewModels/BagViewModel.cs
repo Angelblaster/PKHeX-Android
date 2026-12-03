@@ -24,6 +24,7 @@ public sealed partial class BagViewModel(MainViewModel main) : ViewModelBase
     private bool _fixedTable; // SV/Z-A: 아이템마다 고정 칸 → 개수 0 은 목록에서 숨김
 
     public ObservableCollection<PouchViewModel> Pouches { get; } = [];
+    public LiveHexViewModel Live => main.Live;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPouch))]

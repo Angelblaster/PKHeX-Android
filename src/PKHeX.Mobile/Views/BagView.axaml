@@ -47,6 +47,28 @@
           <TextBlock Classes="caption" Text="{Binding Summary}" />
         </StackPanel>
 
+        <!-- LiveHeX 연결 중이면 게임 가방과 직접 주고받기 -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding Live.CanLiveItems}" Background="#1422A867" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+            <PathIcon Data="{StaticResource IconWifi}" Width="18" Height="18" Foreground="{StaticResource Good}" Margin="0,0,8,0" />
+            <TextBlock Grid.Column="1" Classes="caption" VerticalAlignment="Center" Text="LiveHeX 연결됨 · 게임 가방을 직접 읽고 보낼 수 있어요 (읽은 뒤에만 보내기 가능)" TextWrapping="Wrap" />
+            <UniformGrid Grid.Row="1" Grid.ColumnSpan="2" Columns="2" Margin="0,8,0,0">
+            <Button Classes="tonal" HorizontalAlignment="Stretch" Margin="0,0,4,0" Command="{Binding Live.ReadItemsCommand}" IsEnabled="{Binding !Live.IsBusy}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{StaticResource IconDownload}" />
+                <TextBlock Text="스위치에서 읽기" Foreground="{DynamicResource Brand}" />
+              </StackPanel>
+            </Button>
+            <Button Classes="primary" HorizontalAlignment="Stretch" Margin="4,0,0,0" Command="{Binding Live.WriteItemsCommand}" IsEnabled="{Binding Live.ItemsLoaded}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{StaticResource IconUpload}" Foreground="White" />
+                <TextBlock Text="스위치로 보내기" Foreground="White" />
+              </StackPanel>
+            </Button>
+            </UniformGrid>
+          </Grid>
+        </Border>
+
         <!-- 주머니 고르기 -->
         <Border DockPanel.Dock="Top" Background="{DynamicResource ChipBackground}" CornerRadius="12" Padding="4" Margin="0,0,0,10">
           <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
