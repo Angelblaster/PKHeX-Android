@@ -125,7 +125,7 @@
                   <AutoCompleteBox Grid.Column="1" Margin="6,0" ItemsSource="{Binding Choices}" SelectedItem="{Binding Item}"
                                    FilterMode="Contains" MinimumPrefixLength="1" MaxDropDownHeight="280"
                                    ValueMemberBinding="{Binding Text, x:DataType=core:ComboItem}" Watermark="아이템 검색" />
-                  <TextBox Grid.Column="2" Text="{Binding Count}" TextInputOptions.ContentType="Number" HorizontalContentAlignment="Center" />
+                  <TextBox Grid.Column="2" Text="{Binding Count, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" HorizontalContentAlignment="Center" />
                   <Button Grid.Column="3" Classes="icon" Command="{Binding MaxCommand}" ToolTip.Tip="최대 개수">
                     <TextBlock Text="MAX" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brand}" />
                   </Button>

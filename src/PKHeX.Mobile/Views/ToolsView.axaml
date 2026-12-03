@@ -89,11 +89,11 @@
             </StackPanel>
             <StackPanel>
               <TextBlock Classes="label" Text="ID (TID)" />
-              <TextBox Text="{Binding TrainerTID}" TextInputOptions.ContentType="Number" />
+              <TextBox Text="{Binding TrainerTID, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
             </StackPanel>
             <StackPanel>
               <TextBlock Classes="label" Text="SID" />
-              <TextBox Text="{Binding TrainerSID}" TextInputOptions.ContentType="Number" />
+              <TextBox Text="{Binding TrainerSID, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
             </StackPanel>
             <StackPanel>
               <TextBlock Classes="label" Text="성별" />
@@ -106,7 +106,7 @@
             <StackPanel c:AdaptiveGrid.ColumnSpan="2" IsVisible="{Binding HasMoney}">
               <TextBlock Classes="label" Text="소지금" />
               <Grid ColumnDefinitions="*,Auto">
-                <TextBox Text="{Binding Money}" TextInputOptions.ContentType="Number" />
+                <TextBox Text="{Binding Money, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
                 <Button Grid.Column="1" Content="최대" Margin="8,0,0,0" Command="{Binding MaxMoneyCommand}" />
               </Grid>
             </StackPanel>

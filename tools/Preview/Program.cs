@@ -20,6 +20,52 @@ Directory.CreateDirectory(outDir);
 
 await PKHeXRuntime.InitializeAsync();
 
+if (Environment.GetEnvironmentVariable("ECTEST") == "1")
+{
+    // 암호화 상수 다시 뽑기 적법성 (앱과 같은 로직)
+    foreach (var g in new[] { GameVersion.ZA, GameVersion.SL, GameVersion.PLA, GameVersion.BD, GameVersion.SW, GameVersion.US, GameVersion.OR })
+    {
+        var esav = BlankSaveFile.Get(g, "앤젤", LanguageID.Korean);
+        var mons = esav.GenerateLivingDex(esav.Personal).Where(x => new LegalityAnalysis(x).Valid).ToList();
+        var gifts = EncounterEvent.GetAllEvents().Where(e => e.Context == esav.Context).Take(150)
+            .Select(e => { try { return e.ConvertToPKM(esav); } catch { return null; } })
+            .Where(p => p is not null && new LegalityAnalysis(p!).Valid).Select(p => p!).ToList();
+        int okc = 0, kept = 0, broke = 0;
+        foreach (var m in mons.Concat(gifts))
+        {
+            var c = m.Clone(); var old = c.EncryptionConstant;
+            c.SetRandomEC();
+            for (int i = 0; i < 8 && !new LegalityAnalysis(c).Valid; i++) c.SetRandomEC();
+            if (!new LegalityAnalysis(c).Valid) { c.EncryptionConstant = old; kept++; }
+            else okc++;
+            if (!new LegalityAnalysis(c).Valid) broke++;
+        }
+        Console.WriteLine($"[{g}] 도감 {mons.Count} + 소포 {gifts.Count}: 다시 뽑기 적법 {okc}, 고정이라 유지 {kept}, 결과 부적법 {broke}");
+    }
+    return;
+}
+
+if (Environment.GetEnvironmentVariable("HTTEST") == "1")
+{
+    // 대단한 특훈 적법성 확인
+    foreach (var g in new[] { GameVersion.SL, GameVersion.ZA, GameVersion.SW, GameVersion.BD, GameVersion.US, GameVersion.GP })
+    {
+        var hsav = BlankSaveFile.Get(g, "앤젤", LanguageID.Korean);
+        var mon = hsav.GenerateLivingDex(hsav.Personal).First(x => new LegalityAnalysis(x).Valid && x is IHyperTrain);
+        foreach (var lv in new byte[] { 100, 60, 40 })
+        {
+            var c = mon.Clone(); c.CurrentLevel = lv; c.IV_HP = 3; c.IV_SPE = 5; c.Heal();
+            var before = new LegalityAnalysis(c).Valid;
+            var min = c.Context.GetHyperTrainMinLevel();
+            if (lv >= min) c.SetSuggestedHyperTrainingData(); else ((IHyperTrain)c).HT_HP = true;
+            c.SetStats(c.GetStats(c.PersonalInfo));
+            var la = new LegalityAnalysis(c);
+            Console.WriteLine($"[{g}] {c.GetType().Name} Lv{lv} (최소 {min}) 특훈전 {before} → 특훈 {((IHyperTrain)c).HyperTrainFlags:X2} 적법 {la.Valid}{(la.Valid ? "" : " : " + la.Report("ko").Split('\n').FirstOrDefault(l => l.Contains("특훈") || l.Contains("Hyper")))}");
+        }
+    }
+    return;
+}
+
 if (Environment.GetEnvironmentVariable("DEXTEST") == "1")
 {
     // 적법성 회귀 검사: 게임별 살아있는 도감 + 개별 세트

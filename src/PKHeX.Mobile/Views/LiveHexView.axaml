@@ -30,7 +30,7 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Margin="8,0,0,0">
               <TextBlock Classes="label" Text="포트" />
-              <TextBox Text="{Binding Port}" TextInputOptions.ContentType="Number" FontSize="16" />
+              <TextBox Text="{Binding Port, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" FontSize="16" />
             </StackPanel>
           </Grid>
 

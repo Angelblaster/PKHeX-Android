@@ -120,11 +120,11 @@
               </StackPanel>
               <StackPanel>
                 <TextBlock Classes="label" Text="레벨" />
-                <TextBox Text="{Binding Level}" TextInputOptions.ContentType="Number" />
+                <TextBox Text="{Binding Level, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
               </StackPanel>
               <StackPanel>
                 <TextBlock Classes="label" Text="경험치" />
-                <TextBox Text="{Binding EXP}" TextInputOptions.ContentType="Number" />
+                <TextBox Text="{Binding EXP, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
               </StackPanel>
               <StackPanel IsVisible="{Binding HasNature}">
                 <TextBlock Classes="label" Text="성격" />
@@ -140,7 +140,7 @@
               </StackPanel>
               <StackPanel IsVisible="{Binding HasFormArgument}">
                 <TextBlock Classes="label" Text="폼 인수" />
-                <TextBox Text="{Binding FormArgument}" TextInputOptions.ContentType="Number" />
+                <TextBox Text="{Binding FormArgument, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
               </StackPanel>
               <StackPanel c:AdaptiveGrid.ColumnSpan="2" IsVisible="{Binding HasHeldItem}">
                 <TextBlock Classes="label" Text="지닌 물건" />
@@ -157,7 +157,7 @@
               </StackPanel>
               <StackPanel IsVisible="{Binding HasFriendship}">
                 <TextBlock Classes="label" Text="친밀도" />
-                <TextBox Text="{Binding Friendship}" TextInputOptions.ContentType="Number" />
+                <TextBox Text="{Binding Friendship, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
               </StackPanel>
               <StackPanel>
                 <TextBlock Classes="label" Text="국적 (언어)" />
@@ -186,7 +186,12 @@
               </StackPanel>
               <StackPanel IsVisible="{Binding HasEC}">
                 <TextBlock Classes="label" Text="암호화 상수 (EC)" />
-                <TextBox Text="{Binding EncryptionConstant}" FontFamily="monospace" MaxLength="8" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding EncryptionConstant}" FontFamily="monospace" MaxLength="8" />
+                  <Button Grid.Column="1" Classes="icon" Command="{Binding RandomizeECCommand}" ToolTip.Tip="암호화 상수 다시 뽑기">
+                    <PathIcon Data="{StaticResource IconRefresh}" />
+                  </Button>
+                </Grid>
               </StackPanel>
             </c:AdaptiveGrid>
           </ScrollViewer>
@@ -196,17 +201,18 @@
         <TabItem Header="능력치">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="10,8,10,16" Spacing="6">
-              <Grid ColumnDefinitions="58,*,72,72,56" Margin="0,0,0,2">
+              <Grid ColumnDefinitions="58,*,72,72,56,Auto" Margin="0,0,0,2">
                 <TextBlock Classes="label" Text="" />
                 <TextBlock Grid.Column="1" Classes="label" Text="종족값" />
                 <TextBlock Grid.Column="2" Classes="label" Text="{Binding IVLabel}" HorizontalAlignment="Center" />
                 <TextBlock Grid.Column="3" Classes="label" Text="{Binding EVLabel}" HorizontalAlignment="Center" />
                 <TextBlock Grid.Column="4" Classes="label" Text="실수치" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="5" Classes="label" Text="특훈" Width="44" TextAlignment="Center" IsVisible="{Binding HasHyperTrain}" />
               </Grid>
               <ItemsControl ItemsSource="{Binding Stats}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:StatRowViewModel">
-                    <Grid ColumnDefinitions="58,*,72,72,56" Margin="0,3">
+                    <Grid ColumnDefinitions="58,*,72,72,56,Auto" Margin="0,3">
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold"
                                  Classes.up="{Binding IsUp}" Classes.down="{Binding IsDown}">
                         <TextBlock.Styles>
@@ -218,9 +224,13 @@
                         <TextBlock Text="{Binding Base}" FontSize="13" Classes="caption" VerticalAlignment="Center" />
                         <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding BaseRatio}" Height="6" MinWidth="20" CornerRadius="3" VerticalAlignment="Center" />
                       </Grid>
-                      <TextBox Grid.Column="2" Text="{Binding IV}" TextInputOptions.ContentType="Number" Margin="2,0" HorizontalContentAlignment="Center" />
-                      <TextBox Grid.Column="3" Text="{Binding EV}" TextInputOptions.ContentType="Number" Margin="2,0" HorizontalContentAlignment="Center" />
+                      <TextBox Grid.Column="2" Text="{Binding IV, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" Margin="2,0" HorizontalContentAlignment="Center" />
+                      <TextBox Grid.Column="3" Text="{Binding EV, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" Margin="2,0" HorizontalContentAlignment="Center" />
                       <TextBlock Grid.Column="4" Text="{Binding Total}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <ToggleButton Grid.Column="5" Width="38" Height="38" Margin="6,0,0,0" Padding="0" CornerRadius="19"
+                                    IsVisible="{Binding HasHyperTrain}" IsChecked="{Binding IsHyperTrained}" ToolTip.Tip="대단한 특훈">
+                        <TextBlock Text="★" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </ToggleButton>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -238,6 +248,21 @@
                 <Button Classes="tonal" Content="개체값 모두 최대" Command="{Binding MaxIVsCommand}" />
                 <Button Content="노력치 초기화" Command="{Binding ClearEVsCommand}" />
               </WrapPanel>
+              <Border IsVisible="{Binding HasHyperTrain}" Background="{DynamicResource ChipBackground}" CornerRadius="14" Padding="12,10" Margin="0,8,0,0">
+                <StackPanel Spacing="8">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="★" Foreground="{DynamicResource Brand}" FontWeight="Bold" />
+                    <TextBlock Text="대단한 특훈" FontWeight="Bold" Foreground="{DynamicResource Brand}" />
+                  </StackPanel>
+                  <TextBlock Classes="caption" Text="{Binding HyperTrainInfo}" />
+                  <WrapPanel ItemSpacing="8" LineSpacing="8">
+                    <Button Classes="primary" Command="{Binding SuggestHyperTrainCommand}">
+                      <TextBlock Text="31 아닌 능력 특훈 (추천)" Foreground="White" />
+                    </Button>
+                    <Button Content="특훈 모두 해제" Command="{Binding ClearHyperTrainCommand}" />
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
               <StackPanel IsVisible="{Binding HasTeraType}" Margin="0,10,0,0" MaxWidth="320" HorizontalAlignment="Left">
                 <TextBlock Classes="label" Text="테라스탈 타입" />
                 <ComboBox ItemsSource="{Binding TeraTypeList}" SelectedItem="{Binding TeraType}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" MinWidth="200" />
@@ -308,11 +333,11 @@
               </StackPanel>
               <StackPanel>
                 <TextBlock Classes="label" Text="ID (TID)" />
-                <TextBox Text="{Binding DisplayTID}" TextInputOptions.ContentType="Number" />
+                <TextBox Text="{Binding DisplayTID, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
               </StackPanel>
               <StackPanel IsVisible="{Binding HasSID}">
                 <TextBlock Classes="label" Text="SID" />
-                <TextBox Text="{Binding DisplaySID}" TextInputOptions.ContentType="Number" />
+                <TextBox Text="{Binding DisplaySID, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
               </StackPanel>
               <StackPanel IsVisible="{Binding HasOTGender}">
                 <TextBlock Classes="label" Text="어버이 성별" />
@@ -332,7 +357,7 @@
               </StackPanel>
               <StackPanel IsVisible="{Binding HasMetLocation}">
                 <TextBlock Classes="label" Text="만난 레벨" />
-                <TextBox Text="{Binding MetLevel}" TextInputOptions.ContentType="Number" />
+                <TextBox Text="{Binding MetLevel, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
               </StackPanel>
               <StackPanel IsVisible="{Binding HasMetDate}">
                 <TextBlock Classes="label" Text="만난 날짜" />
@@ -378,7 +403,7 @@
                   </StackPanel>
                   <StackPanel>
                     <TextBlock Classes="label" Text="소유자 친밀도" />
-                    <TextBox Text="{Binding HandlerFriendship}" TextInputOptions.ContentType="Number" />
+                    <TextBox Text="{Binding HandlerFriendship, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
                   </StackPanel>
                 </c:AdaptiveGrid>
               </StackPanel>

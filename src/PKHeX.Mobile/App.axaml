@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:PKHeX.Mobile.Controls"
              x:Class="PKHeX.Mobile.App"
              RequestedThemeVariant="Default">
 
@@ -34,6 +35,7 @@
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
 
+      <c:NumberTextConverter x:Key="Num" />
       <Color x:Key="BrandColor">#6C5CE7</Color>
       <SolidColorBrush x:Key="Brand" Color="#6C5CE7" />
       <SolidColorBrush x:Key="BrandDeep" Color="#4A3CB8" />

@@ -483,6 +483,34 @@ public sealed partial class EditorViewModel : ViewModelBase
         Touch();
     }
 
+    /// <summary>
+    /// 암호화 상수 다시 뽑기. 적법성 최우선:
+    /// 3~5세대 출신은 PID 와 같은 값으로, 그 외엔 PKHeX 규칙(개무소 진화 분기 등)에 맞춰 뽑고,
+    /// 원래 적법했는데 바꾼 뒤 부적법해지면(고정 EC 배포·특수 인카운터 등) 되돌려요.
+    /// </summary>
+    [RelayCommand]
+    private void RandomizeEC()
+    {
+        var old = _pk.EncryptionConstant;
+        var wasValid = new LegalityAnalysis(_pk).Valid;
+        _pk.SetRandomEC();
+        if (wasValid && _pk.EncryptionConstant != old)
+        {
+            for (int i = 0; i < 8 && !new LegalityAnalysis(_pk).Valid; i++)
+                _pk.SetRandomEC();
+            if (!new LegalityAnalysis(_pk).Valid)
+            {
+                _pk.EncryptionConstant = old;
+                _main.Toast("이 포켓몬은 암호화 상수가 고정이라 바꾸면 부적법해져요. 원래 값으로 유지했어요.", true);
+                Touch();
+                return;
+            }
+        }
+        if (_pk.EncryptionConstant == old)
+            _main.Toast(_pk.Generation is 3 or 4 or 5 ? "3~5세대 출신은 암호화 상수가 PID 와 같아야 해서 그대로예요." : "암호화 상수를 그대로 유지했어요.");
+        Touch();
+    }
+
     [RelayCommand]
     private void RandomizePID()
     {
@@ -518,6 +546,34 @@ public sealed partial class EditorViewModel : ViewModelBase
             t.TeraTypeOverride = (MoveType)TeraTypeUtil.OverrideNone;
             Touch(nameof(TeraType));
         }
+    }
+
+    // ───────── 대단한 특훈 (7세대 ~ Z-A) ─────────
+    public bool HasHyperTrain => _pk is IHyperTrain;
+    public int HyperTrainMinLevel => Math.Min(_pk.Context.GetHyperTrainMinLevel(), 100); // 레츠고는 Core 값이 101(=불가 표기)이라 100으로
+    public string HyperTrainInfo => HasHyperTrain
+        ? $"대단한 특훈: 레벨 {HyperTrainMinLevel} 이상에서 가능 · 특훈한 능력은 개체값 31로 계산돼요"
+        : "";
+
+    [RelayCommand]
+    private void SuggestHyperTrain()
+    {
+        if (_pk is not IHyperTrain) return;
+        if (_pk.CurrentLevel < HyperTrainMinLevel)
+        {
+            _main.Toast($"대단한 특훈은 레벨 {HyperTrainMinLevel} 이상부터 할 수 있어요.", true);
+            return;
+        }
+        _pk.SetSuggestedHyperTrainingData(); // PKHeX 추천: 31이 아닌 능력만 (낮게 맞춘 공격/스피드는 유지)
+        Touch();
+    }
+
+    [RelayCommand]
+    private void ClearHyperTrain()
+    {
+        if (_pk is not IHyperTrain t) return;
+        t.HyperTrainClear();
+        Touch();
     }
 
     [RelayCommand]
@@ -785,6 +841,19 @@ public sealed class StatRowViewModel(EditorViewModel owner, int index, string na
             if (up == down) return 0;
             int stat = index switch { 1 => 0, 2 => 1, 3 => 2, 4 => 3, _ => 4 }; // 공,방,스,특공,특방
             return stat == up ? 1 : stat == down ? -1 : 0;
+        }
+    }
+
+    // 대단한 특훈 (PKHeX 내부 순서와 같은 인덱스)
+    public bool HasHyperTrain => Pk is IHyperTrain;
+    public bool IsHyperTrained
+    {
+        get => Pk is IHyperTrain t && t.IsHyperTrained(index);
+        set
+        {
+            if (owner.IsLoading || Pk is not IHyperTrain t || t.IsHyperTrained(index) == value) return;
+            t.HyperTrainInvert(index);
+            owner.Touch();
         }
     }
 
