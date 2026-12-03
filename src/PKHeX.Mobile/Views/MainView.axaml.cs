@@ -149,6 +149,7 @@ public partial class MainView : UserControl
         EditorPane.IsVisible = page == AppPage.Editor;
         LivePane.IsVisible = page == AppPage.LiveHex;
         ToolsPane.IsVisible = page == AppPage.Tools;
+        BagPane.IsVisible = page == AppPage.Bag;
     }
 
     private void OnBgScrimPressed(object? sender, PointerPressedEventArgs e)

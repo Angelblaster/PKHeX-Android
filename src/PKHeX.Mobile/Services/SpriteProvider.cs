@@ -56,6 +56,18 @@ public static class SpriteProvider
     {
         if (item <= 0)
             return null;
+        // 1~3세대 아이템 번호는 지금 번호와 달라서 4세대 이후 번호로 바꿔서 그림을 찾음
+        if (context is EntityContext.Gen3 or EntityContext.Gen2)
+        {
+            item = context is EntityContext.Gen3 ? ItemConverter.GetItemFuture3((ushort)item) : ItemConverter.GetItemFuture2((byte)item);
+            if (!ItemConverter.IsItemTransferable34((ushort)item))
+                return Load("item/bitem_unk.png");
+            context = EntityContext.Gen4;
+        }
+        else if (context is EntityContext.Gen1)
+        {
+            return null;
+        }
         var lump = HeldItemLumpUtil.GetIsLump(item, context);
         return lump switch
         {

@@ -11,7 +11,7 @@ using PKHeX.Mobile.Services;
 
 namespace PKHeX.Mobile.ViewModels;
 
-public enum AppPage { Box, Editor, LiveHex, Tools }
+public enum AppPage { Box, Editor, LiveHex, Tools, Bag }
 
 public sealed record BlankGame(string Name, GameVersion Version);
 
@@ -24,6 +24,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public EditorViewModel Editor { get; }
     public LiveHexViewModel Live { get; }
     public ToolsViewModel Tools { get; }
+    public BagViewModel Bag { get; }
 
     public MainViewModel()
     {
@@ -31,6 +32,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Editor = new EditorViewModel(this);
         Live = new LiveHexViewModel(this);
         Tools = new ToolsViewModel(this);
+        Bag = new BagViewModel(this);
         _ = InitAsync();
     }
 
@@ -74,6 +76,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Box.Reload();
         Live.OnSaveChanged();
         Tools.OnSaveChanged();
+        Bag.Reload();
         Editor.Load(sav.BlankPKM);
         OnPropertyChanged(nameof(SaveTitle));
     }
@@ -295,13 +298,14 @@ public sealed partial class MainViewModel : ViewModelBase
 
     // ───────── 화면 전환 (폰: 하단 탭 / 태블릿: 2단) ─────────
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBoxPage), nameof(IsEditorPage), nameof(IsLivePage), nameof(IsToolsPage))]
+    [NotifyPropertyChangedFor(nameof(IsBoxPage), nameof(IsEditorPage), nameof(IsLivePage), nameof(IsToolsPage), nameof(IsBagPage))]
     private AppPage _page = AppPage.Box;
 
     public bool IsBoxPage { get => Page == AppPage.Box; set { if (value) Page = AppPage.Box; } }
     public bool IsEditorPage { get => Page == AppPage.Editor; set { if (value) Page = AppPage.Editor; } }
     public bool IsLivePage { get => Page == AppPage.LiveHex; set { if (value) Page = AppPage.LiveHex; } }
     public bool IsToolsPage { get => Page == AppPage.Tools; set { if (value) Page = AppPage.Tools; } }
+    public bool IsBagPage { get => Page == AppPage.Bag; set { if (value) Page = AppPage.Bag; } }
 
     [RelayCommand]
     private void Navigate(AppPage page) => Page = page;

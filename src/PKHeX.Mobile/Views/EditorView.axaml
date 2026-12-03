@@ -82,7 +82,7 @@
               <TextBlock Text="ALM 적법화" Foreground="White" />
             </StackPanel>
           </Button>
-          <Button Classes="tonal" Command="{Binding ToggleShinyCommand}">
+          <Button Classes="tonal" Command="{Binding ToggleShinyCommand}" IsVisible="{Binding HasShiny}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource IconStar}" />
               <TextBlock Text="이로치" Foreground="{DynamicResource Brand}" x:Name="ShinyLabel" />
@@ -126,7 +126,7 @@
                 <TextBlock Classes="label" Text="경험치" />
                 <TextBox Text="{Binding EXP}" TextInputOptions.ContentType="Number" />
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasNature}">
                 <TextBlock Classes="label" Text="성격" />
                 <ComboBox ItemsSource="{Binding NatureList}" SelectedItem="{Binding Nature}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
               </StackPanel>
@@ -142,20 +142,20 @@
                 <TextBlock Classes="label" Text="폼 인수" />
                 <TextBox Text="{Binding FormArgument}" TextInputOptions.ContentType="Number" />
               </StackPanel>
-              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2" IsVisible="{Binding HasHeldItem}">
                 <TextBlock Classes="label" Text="지닌 물건" />
                 <AutoCompleteBox ItemsSource="{Binding ItemList}" SelectedItem="{Binding HeldItem}"
                                  ValueMemberBinding="{Binding Text, x:DataType=core:ComboItem}" Watermark="(없음)" />
               </StackPanel>
-              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2" IsVisible="{Binding HasAbility}">
                 <TextBlock Classes="label" Text="특성" />
                 <ComboBox ItemsSource="{Binding AbilityList}" SelectedIndex="{Binding AbilityIndex}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasBall}">
                 <TextBlock Classes="label" Text="몬스터볼" />
                 <ComboBox ItemsSource="{Binding BallList}" SelectedItem="{Binding Ball}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasFriendship}">
                 <TextBlock Classes="label" Text="친밀도" />
                 <TextBox Text="{Binding Friendship}" TextInputOptions.ContentType="Number" />
               </StackPanel>
@@ -163,11 +163,11 @@
                 <TextBlock Classes="label" Text="국적 (언어)" />
                 <ComboBox ItemsSource="{Binding LanguageList}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasEggFlag}">
                 <TextBlock Classes="label" Text="알" />
                 <ToggleSwitch IsChecked="{Binding IsEgg}" OnContent="알 상태" OffContent="아님" />
               </StackPanel>
-              <StackPanel c:AdaptiveGrid.FullRow="True">
+              <StackPanel c:AdaptiveGrid.FullRow="True" IsVisible="{Binding HasGender}">
                 <TextBlock Classes="label" Text="성별" />
                 <StackPanel Orientation="Horizontal" Spacing="16" IsEnabled="{Binding CanChangeGender}">
                   <RadioButton GroupName="gender" Content="♂ 수컷" IsChecked="{Binding IsMale}" />
@@ -175,7 +175,7 @@
                   <RadioButton GroupName="gender" Content="성별 없음" IsChecked="{Binding IsGenderless}" />
                 </StackPanel>
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasPID}">
                 <TextBlock Classes="label" Text="PID" />
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBox Text="{Binding PID}" FontFamily="monospace" MaxLength="8" />
@@ -184,7 +184,7 @@
                   </Button>
                 </Grid>
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasEC}">
                 <TextBlock Classes="label" Text="암호화 상수 (EC)" />
                 <TextBox Text="{Binding EncryptionConstant}" FontFamily="monospace" MaxLength="8" />
               </StackPanel>
@@ -199,8 +199,8 @@
               <Grid ColumnDefinitions="58,*,72,72,56" Margin="0,0,0,2">
                 <TextBlock Classes="label" Text="" />
                 <TextBlock Grid.Column="1" Classes="label" Text="종족값" />
-                <TextBlock Grid.Column="2" Classes="label" Text="개체값" HorizontalAlignment="Center" />
-                <TextBlock Grid.Column="3" Classes="label" Text="노력치" HorizontalAlignment="Center" />
+                <TextBlock Grid.Column="2" Classes="label" Text="{Binding IVLabel}" HorizontalAlignment="Center" />
+                <TextBlock Grid.Column="3" Classes="label" Text="{Binding EVLabel}" HorizontalAlignment="Center" />
                 <TextBlock Grid.Column="4" Classes="label" Text="실수치" HorizontalAlignment="Right" />
               </Grid>
               <ItemsControl ItemsSource="{Binding Stats}">
@@ -310,31 +310,31 @@
                 <TextBlock Classes="label" Text="ID (TID)" />
                 <TextBox Text="{Binding DisplayTID}" TextInputOptions.ContentType="Number" />
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasSID}">
                 <TextBlock Classes="label" Text="SID" />
                 <TextBox Text="{Binding DisplaySID}" TextInputOptions.ContentType="Number" />
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasOTGender}">
                 <TextBlock Classes="label" Text="어버이 성별" />
                 <ToggleSwitch IsChecked="{Binding OTFemale}" OnContent="여성" OffContent="남성" />
               </StackPanel>
               <StackPanel c:AdaptiveGrid.FullRow="True">
                 <Button Classes="tonal" HorizontalAlignment="Left" Content="세이브의 트레이너 정보로 맞추기" Command="{Binding ApplySaveTrainerCommand}" />
               </StackPanel>
-              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2" IsVisible="{Binding HasOriginGame}">
                 <TextBlock Classes="label" Text="원래 게임" />
                 <ComboBox ItemsSource="{Binding VersionList}" SelectedItem="{Binding Version}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" />
               </StackPanel>
-              <StackPanel c:AdaptiveGrid.ColumnSpan="2">
+              <StackPanel c:AdaptiveGrid.ColumnSpan="2" IsVisible="{Binding HasMetLocation}">
                 <TextBlock Classes="label" Text="만난 장소" />
                 <AutoCompleteBox ItemsSource="{Binding MetLocationList}" SelectedItem="{Binding MetLocation}"
                                  ValueMemberBinding="{Binding Text, x:DataType=core:ComboItem}" Watermark="장소 검색" />
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasMetLocation}">
                 <TextBlock Classes="label" Text="만난 레벨" />
                 <TextBox Text="{Binding MetLevel}" TextInputOptions.ContentType="Number" />
               </StackPanel>
-              <StackPanel>
+              <StackPanel IsVisible="{Binding HasMetDate}">
                 <TextBlock Classes="label" Text="만난 날짜" />
                 <CalendarDatePicker SelectedDate="{Binding MetDate}" HorizontalAlignment="Stretch" />
               </StackPanel>

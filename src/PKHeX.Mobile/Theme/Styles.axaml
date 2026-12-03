@@ -108,7 +108,7 @@
       <ControlTemplate>
         <Border Name="bg" Background="Transparent" Padding="0,8,0,6">
           <StackPanel HorizontalAlignment="Center" Spacing="3">
-            <Border Name="pill" CornerRadius="14" Width="56" Height="30" HorizontalAlignment="Center">
+            <Border Name="pill" CornerRadius="14" Width="52" Height="30" HorizontalAlignment="Center">
               <PathIcon Name="ic" Data="{TemplateBinding Tag}" Width="22" Height="22" Foreground="{DynamicResource TextSecondary}" />
             </Border>
             <ContentPresenter Name="txt" Content="{TemplateBinding Content}" HorizontalAlignment="Center"

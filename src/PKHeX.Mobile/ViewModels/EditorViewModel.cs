@@ -96,6 +96,26 @@ public sealed partial class EditorViewModel : ViewModelBase
         return null;
     }
 
+    // ───────── 세대별로 존재하는 항목 ─────────
+    private int Fmt => _pk.Format;
+    public bool HasNature => Fmt >= 3;
+    public bool HasAbility => Fmt >= 3;
+    public bool HasBall => Fmt >= 3;
+    public bool HasPID => Fmt >= 3;
+    public bool HasEC => Fmt >= 6;
+    public bool HasHeldItem => Fmt >= 2;
+    public bool HasFriendship => Fmt >= 2;
+    public bool HasEggFlag => Fmt >= 2;
+    public bool HasGender => Fmt >= 2;
+    public bool HasShiny => Fmt >= 2;
+    public bool HasSID => Fmt >= 3;
+    public bool HasOTGender => Fmt >= 3 || _pk is PK2 { CaughtData: not 0 } || Sav is SAV2 { Version: GameVersion.C };
+    public bool HasOriginGame => Fmt >= 3;
+    public bool HasMetLocation => Fmt >= 3 || (_pk is PK2 pk2 && (pk2.CaughtData != 0 || Sav is SAV2 { Version: GameVersion.C }));
+    public bool HasMetDate => Fmt >= 4;
+    public string EVLabel => Fmt <= 2 ? "노력치(경험)" : "노력치";
+    public string IVLabel => Fmt <= 2 ? "개체값(DV)" : "개체값";
+
     // ───────── 불러오기 ─────────
     public void Load(PKM pk)
     {

@@ -21,18 +21,44 @@ await PKHeXRuntime.InitializeAsync();
 
 if (Environment.GetEnvironmentVariable("DEXTEST") == "1")
 {
-    var dsav = BlankSaveFile.Get(GameVersion.SL, "앤젤", LanguageID.Korean);
-    PKHeXRuntime.OnSaveLoaded(dsav);
-    foreach (ushort sp in new ushort[] { 25, 1, 906, 445 })
+    // 적법성 회귀 검사: 게임별 살아있는 도감 + 개별 세트
+    var games = (Environment.GetEnvironmentVariable("GAMES") ?? "ZA,SL,PLA,BD,SW,US,OR,B2,HG,E,C").Split(',');
+    foreach (var g in games)
     {
-        var sw1 = System.Diagnostics.Stopwatch.StartNew();
-        var okk = dsav.GetRandomEncounter(sp, 0, false, false, out var rpk);
-        Console.WriteLine($"{sp}: {okk} {rpk?.Species} legal={(rpk is null ? false : new LegalityAnalysis(rpk).Valid)} {sw1.ElapsedMilliseconds}ms");
+        var ver = Enum.Parse<GameVersion>(g);
+        var lang = ver is GameVersion.C or GameVersion.RD or GameVersion.BU or GameVersion.GN or GameVersion.YW ? LanguageID.English : LanguageID.Korean;
+        var dsav = BlankSaveFile.Get(ver, "ANGEL", lang);
+        PKHeXRuntime.OnSaveLoaded(dsav);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var dex = dsav.GenerateLivingDex(dsav.Personal, new LivingDexConfig { TransferVersion = ver }).ToList();
+        var illegal = dex.Where(p => !new LegalityAnalysis(p).Valid).ToList();
+        Console.WriteLine($"[{g}] LivingDex {dex.Count} generated, {dex.Count - illegal.Count} legal, {sw.Elapsed.TotalSeconds:F0}s" +
+            (illegal.Count > 0 ? "  ILLEGAL: " + string.Join(", ", illegal.Take(10).Select(p => $"{(Species)p.Species}-{p.Form}")) : ""));
     }
-    var sw = System.Diagnostics.Stopwatch.StartNew();
-    var dex = dsav.GenerateLivingDex(dsav.Personal, new LivingDexConfig { TransferVersion = GameVersion.SL }).ToList();
-    var legal = dex.Count(p => new LegalityAnalysis(p).Valid);
-    Console.WriteLine($"LivingDex: {dex.Count} generated, {legal} legal, {sw.Elapsed.TotalSeconds:F0}s");
+    var zsets = new[]
+    {
+        "Vivillon-Pokeball\nAbility: Shield Dust\n- Bug Buzz",
+        "Vivillon-Pokeball\nShiny: Yes\n- Bug Buzz",
+        "Spewpa\n- Tackle",
+        "Gengar @ Gengarite\nShiny: Yes\n- Shadow Ball",
+        "Garchomp @ Garchompite\n- Earthquake",
+    };
+    var za = BlankSaveFile.Get(GameVersion.ZA, "앤젤", LanguageID.Korean);
+    PKHeXRuntime.OnSaveLoaded(za);
+    foreach (var t in zsets)
+    {
+        var set = new ShowdownSet(t);
+        var res = za.GetLegalFromSet(set);
+        var la = new LegalityAnalysis(res.Created);
+        Console.WriteLine($"[ZA set] wantForm={set.Form} {t.Split('\n')[0]}{(set.Shiny ? " (shiny)" : "")}: {res.Status} legal={la.Valid} shiny={res.Created.IsShiny} form={res.Created.Form}");
+    }
+    // 직접 만든 이로치 몬스터볼 비비용(폼 19)이 부적법으로 잡히는지
+    var viv = (PKM)za.BlankPKM; viv.Species = (ushort)Species.Vivillon; viv.Form = 19; viv.CurrentLevel = 30;
+    var vres = za.Legalize(viv);
+    Console.WriteLine($"[ZA] Legalize Vivillon form19 -> form={vres.Form} shiny={vres.IsShiny} legal={new LegalityAnalysis(vres).Valid}");
+    vres.SetIsShiny(true);
+    var vla = new LegalityAnalysis(vres);
+    Console.WriteLine($"[ZA] same but forced shiny -> legal={vla.Valid} : {vla.Report("ko").Split('\n').FirstOrDefault(l => l.Contains("이로치") || l.Contains("색") ) }");
     return;
 }
 
@@ -78,11 +104,11 @@ AppBuilder.Configure<App>()
     .SetupWithoutStarting();
 
 
-async Task Shot(string name, double w, double h, Action<MainViewModel> setup, ThemeVariant? theme = null, int tab = -1)
+async Task Shot(string name, double w, double h, Action<MainViewModel> setup, ThemeVariant? theme = null, int tab = -1, SaveFile? useSav = null)
 {
     var vm = new MainViewModel();
     while (!vm.IsReady) await Task.Delay(50);
-    vm.SetSave(sav, null, "main (스칼렛)");
+    vm.SetSave(useSav ?? sav, null, useSav is null ? "main (스칼렛)" : "Pokemon - Gold Version (K).sav");
     var window = new Window { Width = w, Height = h, Content = new MainView(), DataContext = vm };
     if (theme is not null) Application.Current!.RequestedThemeVariant = theme;
     window.Show();
@@ -104,12 +130,63 @@ async Task Shot(string name, double w, double h, Action<MainViewModel> setup, Th
 
 void Pick(MainViewModel vm, int idx) => vm.Box.TapCommand.Execute(vm.Box.Slots[idx]);
 
+async Task BagTest()
+{
+    // 가방 편집 왕복 테스트: BagViewModel 로 편집 → sav.Write() → 다시 읽어서 확인
+    var games = new[] { GameVersion.ZA, GameVersion.SL, GameVersion.PLA, GameVersion.BD, GameVersion.SW, GameVersion.GP, GameVersion.US, GameVersion.OR, GameVersion.X, GameVersion.B2, GameVersion.HG, GameVersion.Pt, GameVersion.E, GameVersion.FR, GameVersion.GD, GameVersion.YW };
+    var bvm = new MainViewModel();
+    while (!bvm.IsReady) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+    foreach (var g in games)
+    {
+        try
+        {
+            var lang = g is GameVersion.YW ? LanguageID.English : LanguageID.Korean;
+            var bsav = BlankSaveFile.Get(g, "ANGEL", lang);
+            bvm.SetSave(bsav, null, g.ToString());
+            var bag = bvm.Bag;
+            if (!bag.HasBag) { try { _ = bsav.Inventory; Console.WriteLine($"[{g}] 가방 없음"); } catch (Exception e2) { Console.WriteLine($"[{g}] Inventory 예외 {e2.Message}\n{e2.StackTrace?.Split("\n")[0]}"); } continue; }
+            var p = bag.Pouches.First(x => x.Choices.Count > 0);
+            var choice = p.Choices[p.Choices.Count / 2];
+            p.AddRowCommand.Execute(null);
+            var row = p.Rows[0];
+            row.Item = choice;
+            row.Count = 5;
+            // 모두 넣기 (다른 주머니)
+            var p2 = bag.Pouches.LastOrDefault(x => x != p && x.Choices.Count > 0);
+            p2?.GiveAllCommand.Execute(null);
+            var rbag = bsav.Inventory; // 세이브 데이터에서 새로 읽기 (CopyTo 가 실제로 썼는지)
+            var rp = rbag.Pouches.First(x => x.Type == p.Pouch.Type);
+            var got = rp.Items.FirstOrDefault(i => i.Index == choice.Value);
+            var rp2 = p2 is null ? null : rbag.Pouches.First(x => x.Type == p2.Pouch.Type);
+            var illegal = p.Rows.Concat(p2?.Rows ?? []).Count(r => !r.IsLegal);
+            Console.WriteLine($"[{g}] {p.Name}: {choice.Text} x{got?.Count} {(got?.Count == 5 ? "OK" : "FAIL")}  |  {p2?.Name} 모두 넣기: {p2?.Rows.Count}종 → 다시 읽기 {rp2?.Items.Count(i => i.Index != 0 && i.Count > 0)}종, 부적법 표시 {illegal}");
+        }
+        catch (Exception ex) { Console.WriteLine($"[{g}] ERROR {ex.GetType().Name}: {ex.Message}\n{string.Join("\n", ex.StackTrace!.Split("\n").Take(4))}"); }
+    }
+}
+
 var done = new System.Threading.CancellationTokenSource();
 Dispatcher.UIThread.Post(async () =>
 {
     try
     {
+        if (Environment.GetEnvironmentVariable("BAGTEST") == "1") { await BagTest(); return; }
         // 폰 (세로, 약 412x915dp)
+        var gsav = BlankSaveFile.Get(GameVersion.GD, "앤젤", LanguageID.Korean);
+        PKHeXRuntime.OnSaveLoaded(gsav);
+        var gdex = gsav.GenerateLivingDex(gsav.Personal, new LivingDexConfig { TransferVersion = GameVersion.GD }).Take(20).ToList();
+        for (int i = 0; i < gdex.Count; i++) gsav.SetBoxSlotAtIndex(gdex[i], 0, i);
+        PKHeXRuntime.OnSaveLoaded(sav);
+        void BagSetup(MainViewModel vm)
+        {
+            vm.Page = AppPage.Bag;
+            var med = vm.Bag.Pouches.First(x => x.Pouch.Type == InventoryType.Medicine);
+            vm.Bag.Selected = med;
+            med.GiveAllCommand.Execute(null);
+        }
+        await Shot("phone_bag", 412, 915, BagSetup);
+        await Shot("s8u_bag", 924, 1480, BagSetup);
+        await Shot("s8u_gen2", 924, 1480, vm => { Pick(vm, 3); vm.Page = AppPage.Editor; }, useSav: gsav);
         await Shot("s8u_port", 924, 1480, vm => { Pick(vm, 0); vm.Page = AppPage.LiveHex; });
         await Shot("s8u_land", 1480, 924, vm => Pick(vm, 1));
         await Shot("s8u_port_dark", 924, 1480, vm => Pick(vm, 2), ThemeVariant.Dark);
