@@ -150,6 +150,7 @@ public partial class MainView : UserControl
         LivePane.IsVisible = page == AppPage.LiveHex;
         ToolsPane.IsVisible = page == AppPage.Tools && _vm.ToolsSub == 0;
         GiftPane.IsVisible = page == AppPage.Tools && _vm.ToolsSub == 1;
+        EncPane.IsVisible = page == AppPage.Tools && _vm.ToolsSub == 2;
         BagPane.IsVisible = page == AppPage.Bag && !_vm.IsDexSub;
         DexPane.IsVisible = page == AppPage.Bag && _vm.IsDexSub;
     }

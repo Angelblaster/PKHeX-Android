@@ -121,7 +121,7 @@ async Task Shot(string name, double w, double h, Action<MainViewModel> setup, Th
             tc.SelectedIndex = tab;
     }
     for (int i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(40); }
-    for (int i = 0; i < 300 && vm.Gifts.IsLoading; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(50); }
+    for (int i = 0; i < 300 && (vm.Gifts.IsLoading || vm.Encounters.IsSearching); i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(50); }
     for (int i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(40); }
     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     var frame = window.CaptureRenderedFrame();
@@ -157,6 +157,65 @@ async Task DexTest()
         }
         catch (Exception ex) { Console.WriteLine($"[{g}] ERROR {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace?.Split('\n')[0]}"); }
     }
+}
+
+async Task EncTest()
+{
+    var games = (Environment.GetEnvironmentVariable("GAMES") ?? "ZA,SL,PLA,BD,SW,GP,US,OR,B2,HG,E,C").Split(',');
+    ushort[] species = [25, 133, 280, 6, 445, 150, 666, 908, 129];
+    var evm = new MainViewModel();
+    while (!evm.IsReady) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+    int tot = 0, tl = 0, mism = 0;
+    foreach (var g in games)
+    {
+        var ver = Enum.Parse<GameVersion>(g);
+        var lang = ver is GameVersion.C ? LanguageID.English : LanguageID.Korean;
+        SaveFile esav;
+        try { esav = BlankSaveFile.Get(ver, "ANGEL", lang); } catch { continue; }
+        evm.SetSave(esav, null, g);
+        var db = evm.Encounters;
+        db.LegalOnly = false;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int n = 0, legal = 0, mm = 0;
+        var byType = new SortedDictionary<string, (int ok, int all)>();
+        var bad = new List<string>();
+        foreach (var sp in species)
+        {
+            var item = db.SpeciesList.FirstOrDefault(x => x.Value == sp);
+            if (item is null) continue;
+            db.Species = item;
+            await db.SearchCommand.ExecuteAsync(null);
+            foreach (var r in db.Results)
+            {
+                n++;
+                if (r.IsLegal) legal++;
+                var cur = byType.GetValueOrDefault(r.TypeName);
+                byType[r.TypeName] = (cur.ok + (r.IsLegal ? 1 : 0), cur.all + 1);
+                if (r.IsLegal)
+                {
+                    var pk = db.CreateBest(r.Encounter, true, out _);
+                    if (pk is null || !new LegalityAnalysis(pk).Valid) mm++;
+                }
+                else if (bad.Count < 12 && (Environment.GetEnvironmentVariable("ALLBAD") == "1" || r.Encounter.Context == esav.Context) && !bad.Any(b => b.Contains(r.Line2)))
+                {
+                    var pk = db.CreateBest(r.Encounter, false, out var msg);
+                    var rep = pk is null ? msg : string.Join(" / ", new LegalityAnalysis(pk).Report("ko").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Take(2));
+                    bad.Add($"{r.Title} {r.Line1} [{r.Line2}] : {rep}");
+                }
+            }
+        }
+        // 기술 검색 1건 (기술만으로)
+        db.Species = null;
+        db.Move1 = db.MoveList.FirstOrDefault(m => m.Value == (int)Move.Surf);
+        await db.SearchCommand.ExecuteAsync(null);
+        var surf = db.Results.Count;
+        db.Move1 = null;
+        tot += n; tl += legal; mism += mm;
+        Console.WriteLine($"[{g}] 만남 {n}건 → 적법 {legal} ({(n == 0 ? 0 : legal * 100 / n)}%), 적법표시→재생성 불일치 {mm} | 파도타기 기술 검색 {surf}건 ({sw.Elapsed.TotalSeconds:F0}s)");
+        Console.WriteLine("     " + string.Join("  ", byType.Select(kv => $"{kv.Key} {kv.Value.ok}/{kv.Value.all}")));
+        foreach (var b in bad) Console.WriteLine("     - " + b);
+    }
+    Console.WriteLine($"TOTAL {tot}, legal {tl}, mismatch {mism}");
 }
 
 async Task GiftTest()
@@ -254,6 +313,7 @@ Dispatcher.UIThread.Post(async () =>
         if (Environment.GetEnvironmentVariable("BAGTEST") == "1") { await BagTest(); return; }
         if (Environment.GetEnvironmentVariable("DEXEDIT") == "1") { await DexTest(); return; }
         if (Environment.GetEnvironmentVariable("GIFTTEST") == "1") { await GiftTest(); return; }
+        if (Environment.GetEnvironmentVariable("ENCTEST") == "1") { await EncTest(); return; }
         // 폰 (세로, 약 412x915dp)
         var gsav = BlankSaveFile.Get(GameVersion.GD, "앤젤", LanguageID.Korean);
         PKHeXRuntime.OnSaveLoaded(gsav);
@@ -267,6 +327,17 @@ Dispatcher.UIThread.Post(async () =>
             vm.Bag.Selected = med;
             med.GiveAllCommand.Execute(null);
         }
+        async Task EncShot(string n, double w, double h)
+        {
+            await Shot(n, w, h, vm =>
+            {
+                vm.Page = AppPage.Tools; vm.ToolsSub = 2;
+                vm.Encounters.Species = vm.Encounters.SpeciesList.First(x => x.Value == 280);
+                _ = vm.Encounters.SearchCommand.ExecuteAsync(null);
+            });
+        }
+        await EncShot("phone_enc", 412, 915);
+        await EncShot("s8u_enc", 924, 1480);
         await Shot("phone_gift", 412, 915, vm => { vm.Page = AppPage.Tools; vm.ToolsSub = 1; });
         await Shot("s8u_gift", 924, 1480, vm => { vm.Page = AppPage.Tools; vm.ToolsSub = 1; vm.Gifts.ShowFilters = true; });
         await Shot("phone_dex", 412, 915, vm => { vm.Page = AppPage.Bag; vm.IsDexSub = true; vm.Dex.Rows[3].Caught = true; vm.Dex.Rows[6].Seen = true; });

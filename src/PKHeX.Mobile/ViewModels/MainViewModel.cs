@@ -27,6 +27,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public BagViewModel Bag { get; }
     public DexViewModel Dex { get; }
     public GiftDbViewModel Gifts { get; }
+    public EncounterDbViewModel Encounters { get; }
 
     public MainViewModel()
     {
@@ -37,6 +38,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Bag = new BagViewModel(this);
         Dex = new DexViewModel(this);
         Gifts = new GiftDbViewModel(this);
+        Encounters = new EncounterDbViewModel(this);
         _ = InitAsync();
     }
 
@@ -83,6 +85,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Bag.Reload();
         Dex.Reload();
         Gifts.OnSaveChanged();
+        Encounters.OnSaveChanged();
         if (Page == AppPage.Tools && ToolsSub == 1) _ = Gifts.EnsureLoadedAsync();
         Editor.Load(sav.BlankPKM);
         OnPropertyChanged(nameof(SaveTitle));
@@ -316,10 +319,11 @@ public sealed partial class MainViewModel : ViewModelBase
 
     /// <summary>ALM 도구 페이지 안의 하위 화면: 0 ALM, 1 이상한 소포, 2 인카운터(예정)</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAlmSub), nameof(IsGiftSub))]
+    [NotifyPropertyChangedFor(nameof(IsAlmSub), nameof(IsGiftSub), nameof(IsEncSub))]
     private int _toolsSub;
     public bool IsAlmSub { get => ToolsSub == 0; set { if (value) ToolsSub = 0; } }
     public bool IsGiftSub { get => ToolsSub == 1; set { if (value) ToolsSub = 1; } }
+    public bool IsEncSub { get => ToolsSub == 2; set { if (value) ToolsSub = 2; } }
 
     partial void OnToolsSubChanged(int value)
     {
