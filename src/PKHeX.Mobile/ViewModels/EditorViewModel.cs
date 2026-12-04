@@ -581,8 +581,8 @@ public sealed partial class EditorViewModel : ViewModelBase
 
     /// <summary>
     /// 고른 잠재파워 타입에서 가능한 '최대 개체값'으로 맞추기.
-    /// 31(=최대) 개수가 가장 많은 조합 → 같으면 스피드 > 특공 > HP > 특방 > 방어 > 공격 순으로 31을 남김.
-    /// 얼음은 최대 조합이 스피드 30이라, 스피드 31을 지키는 조합 중 최대로 (31/30/30/31/31/31).
+    /// 스피드 31 은 항상 유지하고, 그 안에서 31 개수가 가장 많은 조합 → 같으면 특공 > HP > 특방 > 방어 > 공격 순으로 31을 남김.
+    /// (예: 얼음 31/30/30/31/31/31, 비행 30/30/30/30/30/31)
     /// 3·4세대 출신처럼 개체값이 PID 와 묶여 있으면 바꾸는 순간 부적법이 되므로 되돌려요.
     /// </summary>
     private void ApplyHiddenPower(int type)
@@ -608,7 +608,8 @@ public sealed partial class EditorViewModel : ViewModelBase
         Touch(nameof(HiddenPowerType));
         Span<int> now = stackalloc int[6];
         _pk.GetIVs(now);
-        _main.Toast($"잠재파워 {GameInfo.Strings.types[1 + type]}: {string.Join("/", DisplayOrder(now))} (HP/공/방/특공/특방/스핏)");
+        var note = !_pk.Context.IsEraGameBoy && HiddenPowerNeedsEvenSpeed(type) ? " · 이 타입은 스피드가 짝수여야 해서 30이에요" : "";
+        _main.Toast($"잠재파워 {GameInfo.Strings.types[1 + type]}: {string.Join("/", DisplayOrder(now))} (HP/공/방/특공/특방/스핏){note}");
     }
 
     private static IEnumerable<int> DisplayOrder(ReadOnlySpan<int> v) => [v[0], v[1], v[2], v[4], v[5], v[3]];
@@ -625,22 +626,35 @@ public sealed partial class EditorViewModel : ViewModelBase
         }
 
         // 3세대 이후: 각 개체값 마지막 비트 6개로 타입 결정, 31/30 은 위력도 최대(70)
-        int[] tieOrder = [3, 4, 0, 5, 2, 1]; // 스피드, 특공, HP, 특방, 방어, 공격
-        int best = -1, bestScore = -1;
-        for (int bits = 0; bits < 64; bits++)
-        {
-            if (bits * 15 / 63 != type) continue;
-            if (type == 13 && ((bits >> 3) & 1) == 0) continue; // 얼음: 스피드 31 유지
-            int score = System.Numerics.BitOperations.PopCount((uint)bits) * 1000;
-            for (int k = 0; k < tieOrder.Length; k++)
-                if (((bits >> tieOrder[k]) & 1) != 0) score += 1 << (tieOrder.Length - k);
-            if (score > bestScore) { bestScore = score; best = bits; }
-        }
+        // 격투·바위·불꽃·에스퍼는 수식상 스피드가 짝수(30)여야만 나와서, 그때만 스피드 30을 허용해요.
+        int best = PickHiddenPowerBits(type, keepSpeed: true);
+        if (best < 0)
+            best = PickHiddenPowerBits(type, keepSpeed: false);
         var ivs = new int[6];
         for (int i = 0; i < 6; i++)
             ivs[i] = maxIV - 1 + ((best >> i) & 1);
         return ivs;
     }
+
+    /// <summary>스피드 31 유지(가능하면) → 31 개수 최대 → 특공 > HP > 특방 > 방어 > 공격 순으로 31.</summary>
+    private static int PickHiddenPowerBits(int type, bool keepSpeed)
+    {
+        int[] tieOrder = [3, 4, 0, 5, 2, 1]; // 스피드, 특공, HP, 특방, 방어, 공격
+        int best = -1, bestScore = -1;
+        for (int bits = 0; bits < 64; bits++)
+        {
+            if (bits * 15 / 63 != type) continue;
+            if (keepSpeed && ((bits >> 3) & 1) == 0) continue;
+            int score = System.Numerics.BitOperations.PopCount((uint)bits) * 1000;
+            for (int k = 0; k < tieOrder.Length; k++)
+                if (((bits >> tieOrder[k]) & 1) != 0) score += 1 << (tieOrder.Length - k);
+            if (score > bestScore) { bestScore = score; best = bits; }
+        }
+        return best;
+    }
+
+    /// <summary>스피드 31 로는 만들 수 없는 잠재파워 타입 (격투·바위·불꽃·에스퍼).</summary>
+    public static bool HiddenPowerNeedsEvenSpeed(int type) => PickHiddenPowerBits(type, keepSpeed: true) < 0;
 
     public bool HasTeraType => _pk is ITeraType;
     public ComboItem? TeraType

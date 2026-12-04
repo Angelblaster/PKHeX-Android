@@ -245,7 +245,7 @@
                 </StackPanel>
               </Grid>
               <StackPanel IsVisible="{Binding HasHiddenPower}" Margin="0,6,0,0" MaxWidth="320" HorizontalAlignment="Left">
-                <TextBlock Classes="label" Text="잠재파워 타입 (최대 개체값으로 맞춤)" />
+                <TextBlock Classes="label" Text="잠재파워 타입 (스피드 31 유지 · 최대 개체값으로 맞춤)" />
                 <ComboBox ItemsSource="{Binding HiddenPowerTypeList}" SelectedItem="{Binding HiddenPowerType}" DisplayMemberBinding="{Binding Text, x:DataType=core:ComboItem}" MinWidth="200" />
               </StackPanel>
               <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,4,0,0">
