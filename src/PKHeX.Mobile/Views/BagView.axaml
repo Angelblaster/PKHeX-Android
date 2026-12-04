@@ -100,15 +100,29 @@
                 <TextBlock Text="모두 넣기" Foreground="{DynamicResource Brand}" />
               </StackPanel>
             </Button>
+            <Button Command="{Binding Selected.ClearCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconDelete}" Foreground="{DynamicResource Bad}" />
+                <TextBlock Text="모두 삭제" Foreground="{DynamicResource Bad}" />
+              </StackPanel>
+            </Button>
             <Button Classes="icon" ToolTip.Tip="더 보기">
               <PathIcon Data="{StaticResource IconMore}" />
               <Button.Flyout>
                 <MenuFlyout>
                   <MenuItem Header="이름순으로 정렬" Command="{Binding Selected.SortByNameCommand}" />
-                  <MenuItem Header="이 주머니 비우기" Command="{Binding Selected.ClearCommand}" />
+                  <MenuItem Header="지금 있는 아이템 개수 일괄 맞추기" Command="{Binding Selected.SetAllCountsCommand}" />
                 </MenuFlyout>
               </Button.Flyout>
             </Button>
+            <!-- 모두 넣기 개수 -->
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Classes="label" Text="개수" VerticalAlignment="Center" Margin="0" />
+              <TextBox Width="76" Text="{Binding Selected.GiveCount, Converter={StaticResource Num}, ConverterParameter=ZeroEmpty}" Watermark="최대"
+                       MaxLength="3" TextInputOptions.ContentType="Number" HorizontalContentAlignment="Center" />
+              <Button Classes="tonal" Content="최대" Command="{Binding Selected.SetGiveCountMaxCommand}" />
+              <TextBlock Classes="caption" Text="{Binding Selected.GiveCountHint}" VerticalAlignment="Center" />
+            </StackPanel>
           </WrapPanel>
           <Border Grid.Column="1" Classes="chip" VerticalAlignment="Top" Margin="8,8,0,0">
             <TextBlock Text="{Binding Selected.CapacityText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Brand}" />

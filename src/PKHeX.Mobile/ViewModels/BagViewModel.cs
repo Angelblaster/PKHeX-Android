@@ -97,6 +97,10 @@ public sealed partial class BagViewModel(MainViewModel main) : ViewModelBase
             return;
         var pouch = pvm.Pouch;
         var items = pouch.Items;
+        // 고정 표(2세대 기술머신 등)는 '번호 0 빈칸'을 무시하고 칸 위치로 저장되므로,
+        // 지운 아이템은 번호를 남긴 채 개수 0 으로 써야 실제로 지워져요.
+        var previous = _fixedTable ? items.Where(i => i.Index != 0).Select(i => i.Index).ToList() : null;
+        var written = new HashSet<int>();
         int ctr = 0;
         foreach (var row in pvm.Rows)
         {
@@ -113,9 +117,28 @@ public sealed partial class BagViewModel(MainViewModel main) : ViewModelBase
             // 원래 있던 아이템이면 플래그(NEW/즐겨찾기 등)를 유지
             var item = row.Original is { } orig && orig.Index == id ? orig with { Count = count } : pouch.GetEmpty(id, count);
             items[ctr++] = item;
+            written.Add(id);
+        }
+        if (previous is not null)
+        {
+            foreach (var id in previous)
+            {
+                if (ctr >= items.Length) break;
+                if (written.Add(id))
+                    items[ctr++] = pouch.GetEmpty(id, 0);
+            }
         }
         for (int i = ctr; i < items.Length; i++)
             items[i] = pouch.GetEmpty();
+
+        // 2세대 기술머신 주머니: PKHeX 는 개수 0 인 칸을 건너뛰고 쓰기 때문에, 저장 전에 그 영역을 0 으로 비워 둬요.
+        if (sav is SAV2 sav2 && pouch.Type == InventoryType.TMHMs)
+        {
+            var ofs = new SAV2Offsets(sav2).PouchTMHM;
+            var len = _bag.Info.GetItems(InventoryType.TMHMs).Length;
+            if (ofs >= 0)
+                sav2.Data.Slice(ofs, len).Clear();
+        }
 
         _bag.CopyTo(sav);
         main.MarkDirty();
@@ -210,6 +233,46 @@ public sealed partial class PouchViewModel : ObservableObject
         Changed();
     }
 
+    // ───────── 모두 넣기 개수 (1~999, 0 = 게임별 최대) ─────────
+    private int _giveCount;
+    /// <summary>모두 넣기·개수 맞추기에 쓸 개수. 0 이면 아이템마다 이 게임의 최대치.</summary>
+    public int GiveCount
+    {
+        get => _giveCount;
+        set
+        {
+            value = Math.Clamp(value, 0, 999);
+            if (SetProperty(ref _giveCount, value))
+                OnPropertyChanged(nameof(GiveCountHint));
+        }
+    }
+
+    /// <summary>이 주머니(이 게임)에서 한 칸에 넣을 수 있는 최대 개수(아이템마다 다르면 가장 큰 값).</summary>
+    public int PouchMax
+    {
+        get
+        {
+            if (_owner.Bag is not { } bag) return 999;
+            int max = 1;
+            foreach (var id in Pouch.GetAllItems())
+                if (id != 0) max = Math.Max(max, bag.GetMaxCount(Pouch.Type, id));
+            return Math.Min(max, 999);
+        }
+    }
+
+    public string GiveCountHint => GiveCount <= 0
+        ? $"개수 비움 = 최대 ({PouchMax}개까지)"
+        : GiveCount > PouchMax ? $"이 게임은 최대 {PouchMax}개라 {PouchMax}개로 맞춰요" : $"{GiveCount}개씩";
+
+    [RelayCommand] private void SetGiveCountMax() => GiveCount = 0;
+
+    /// <summary>아이템별 실제 개수: 지정 개수와 이 게임 최대치 중 작은 값 (중요한 물건 등 1개 한정도 자동 반영).</summary>
+    private int CountFor(PlayerBag bag, ushort id)
+    {
+        var max = Math.Max(1, bag.GetMaxCount(Pouch.Type, id));
+        return GiveCount <= 0 ? max : Math.Min(GiveCount, max);
+    }
+
     /// <summary>
     /// 이 게임에서 정상적으로 얻을 수 있는 아이템만 모두 넣기.
     /// (PC판 '모두 주기'는 얻을 수 없는 아이템도 넣으므로, IItemStorage.IsLegal 로 한 번 더 거름)
@@ -222,13 +285,28 @@ public sealed partial class PouchViewModel : ObservableObject
         var legal = new List<ushort>();
         foreach (var id in Pouch.GetAllItems())
         {
-            if (id != 0 && bag.IsLegal(Pouch.Type, id, Math.Max(1, bag.GetMaxCount(Pouch.Type, id))))
+            if (id != 0 && bag.IsLegal(Pouch.Type, id, CountFor(bag, id)))
                 legal.Add(id);
         }
-        Pouch.GiveAllItems(bag, legal.ToArray());
+        foreach (var it in Pouch.Items)
+            it.Clear();
+        int given = 0;
+        foreach (var id in legal)
+            if (Pouch.GiveItem(bag, id, CountFor(bag, id)) >= 0) given++;
         Rebuild();
         Changed();
-        _owner.Toast($"{Name} 주머니에 얻을 수 있는 아이템 {legal.Count}종을 넣었어요.");
+        _owner.Toast($"{Name} 주머니에 얻을 수 있는 아이템 {given}종을 {(GiveCount <= 0 ? "최대 개수로" : $"{GiveCount}개씩(최대치 이내)")} 넣었어요.");
+    }
+
+    /// <summary>지금 주머니에 있는 아이템들의 개수만 한꺼번에 바꾸기.</summary>
+    [RelayCommand]
+    private void SetAllCounts()
+    {
+        if (_owner.Bag is not { } bag || Rows.Count == 0) return;
+        foreach (var r in Rows)
+            if (r.ItemId > 0) r.Count = CountFor(bag, (ushort)r.ItemId);
+        Changed();
+        _owner.Toast($"{Name} 주머니 아이템 {Rows.Count}종의 개수를 {(GiveCount <= 0 ? "최대로" : $"{GiveCount}개로(최대치 이내)")} 맞췄어요.");
     }
 
     [RelayCommand]
@@ -240,12 +318,27 @@ public sealed partial class PouchViewModel : ObservableObject
         Changed();
     }
 
+    private DateTime _clearArmed;
+
+    /// <summary>
+    /// 이 주머니 모두 삭제. 중요한 물건은 스토리 진행(자전거·비전머신 대용 아이템 등)에 필요할 수 있어서
+    /// 3초 안에 한 번 더 눌러야 지워요.
+    /// </summary>
     [RelayCommand]
     private void Clear()
     {
+        if (Rows.Count == 0) { _owner.Toast($"{Name} 주머니는 이미 비어 있어요."); return; }
+        if (Pouch.Type is InventoryType.KeyItems && DateTime.UtcNow - _clearArmed > TimeSpan.FromSeconds(3))
+        {
+            _clearArmed = DateTime.UtcNow;
+            _owner.Toast("중요한 물건은 게임 진행에 필요할 수 있어요. 정말 비우려면 3초 안에 한 번 더 눌러 주세요.", true);
+            return;
+        }
+        _clearArmed = default;
+        var n = Rows.Count;
         Rows.Clear();
         Changed();
-        _owner.Toast($"{Name} 주머니를 비웠어요.");
+        _owner.Toast($"{Name} 주머니 아이템 {n}종을 모두 삭제했어요.");
     }
 
     private void Rebuild()

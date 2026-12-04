@@ -12,13 +12,16 @@ namespace PKHeX.Mobile.Controls;
 public sealed class NumberTextConverter : IValueConverter
 {
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => value?.ToString() ?? "";
+        => IsZeroEmpty(parameter) && value is 0 ? "" : value?.ToString() ?? "";
+
+    // ConverterParameter="ZeroEmpty": 0 은 빈칸으로 보이고, 빈칸은 0 으로 저장 (예: 개수 비움 = 최대)
+    private static bool IsZeroEmpty(object? p) => p is string s && s == "ZeroEmpty";
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var s = (value as string)?.Trim();
         if (string.IsNullOrEmpty(s))
-            return BindingOperations.DoNothing;
+            return IsZeroEmpty(parameter) ? 0 : BindingOperations.DoNothing;
         var t = Nullable.GetUnderlyingType(targetType) ?? targetType;
         try
         {

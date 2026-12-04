@@ -326,7 +326,7 @@ async Task GiftTest()
 async Task BagTest()
 {
     // 가방 편집 왕복 테스트: BagViewModel 로 편집 → sav.Write() → 다시 읽어서 확인
-    var games = new[] { GameVersion.ZA, GameVersion.SL, GameVersion.PLA, GameVersion.BD, GameVersion.SW, GameVersion.GP, GameVersion.US, GameVersion.OR, GameVersion.X, GameVersion.B2, GameVersion.HG, GameVersion.Pt, GameVersion.E, GameVersion.FR, GameVersion.GD, GameVersion.YW };
+    var games = new[] { GameVersion.ZA, GameVersion.SL, GameVersion.PLA, GameVersion.BD, GameVersion.SW, GameVersion.GP, GameVersion.US, GameVersion.OR, GameVersion.X, GameVersion.B2, GameVersion.HG, GameVersion.Pt, GameVersion.E, GameVersion.FR, GameVersion.GD, GameVersion.YW }.Where(x => Environment.GetEnvironmentVariable("GAMES") is not { } gg || gg.Split(",").Contains(x.ToString())).ToArray();
     var bvm = new MainViewModel();
     while (!bvm.IsReady) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
     foreach (var g in games)
@@ -351,8 +351,23 @@ async Task BagTest()
             var rp = rbag.Pouches.First(x => x.Type == p.Pouch.Type);
             var got = rp.Items.FirstOrDefault(i => i.Index == choice.Value);
             var rp2 = p2 is null ? null : rbag.Pouches.First(x => x.Type == p2.Pouch.Type);
-            var illegal = p.Rows.Concat(p2?.Rows ?? []).Count(r => !r.IsLegal);
+            var illegal = p.Rows.Concat(p2?.Rows ?? []).Count(r => !r.IsLegal); foreach (var br in p.Rows.Concat(p2?.Rows ?? []).Where(r => !r.IsLegal)) Console.WriteLine($"    부적법: {br.ItemId} {br.Name} x{br.Count}");
             Console.WriteLine($"[{g}] {p.Name}: {choice.Text} x{got?.Count} {(got?.Count == 5 ? "OK" : "FAIL")}  |  {p2?.Name} 모두 넣기: {p2?.Rows.Count}종 → 다시 읽기 {rp2?.Items.Count(i => i.Index != 0 && i.Count > 0)}종, 부적법 표시 {illegal}");
+            // 개수 지정 모두 넣기 (50개, 777개) → 저장된 개수 확인
+            foreach (var want in new[] { 50, 777 })
+            {
+                var pm = bag.Pouches.FirstOrDefault(x => x.Pouch.Type is InventoryType.Medicine or InventoryType.Items && x.Choices.Count > 0) ?? p;
+                pm.GiveCount = want;
+                pm.GiveAllCommand.Execute(null);
+                var rr = bsav.Inventory.Pouches.First(x => x.Type == pm.Pouch.Type).Items.Where(i => i.Index != 0 && i.Count > 0).ToList();
+                var bad = rr.Count(i => i.Count != Math.Min(want, Math.Max(1, bsav.Inventory.GetMaxCount(pm.Pouch.Type, i.Index))));
+                Console.WriteLine($"    {pm.Name} {want}개 지정: {rr.Count}종, 개수 {string.Join("/", rr.Select(i => i.Count).Distinct().Take(3))}, 틀린 개수 {bad}, 부적법 {pm.Rows.Count(r => !r.IsLegal)}, 안내 '{pm.GiveCountHint}'");
+                pm.GiveCount = 0;
+            }
+            var pc = bag.Pouches.First(x => x.Rows.Count > 0);
+            pc.ClearCommand.Execute(null);
+            if (pc.Pouch.Type == InventoryType.KeyItems) pc.ClearCommand.Execute(null);
+            { var left = bsav.Inventory.Pouches.First(x => x.Type == pc.Pouch.Type).Items.Where(i => i.Index != 0 && i.Count > 0).ToList(); Console.WriteLine($"    {pc.Name} 모두 삭제 → 다시 읽기 {left.Count}종 {string.Join(",", left.Select(i => $"{i.Index}x{i.Count}"))}"); }
         }
         catch (Exception ex) { Console.WriteLine($"[{g}] ERROR {ex.GetType().Name}: {ex.Message}\n{string.Join("\n", ex.StackTrace!.Split("\n").Take(4))}"); }
     }
