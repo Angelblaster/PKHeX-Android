@@ -906,9 +906,10 @@ public sealed partial class EditorViewModel : ViewModelBase
         set { if (_loading) return; _pk.MetLevel = (byte)Math.Clamp(value, 0, 100); Touch(nameof(MetLevel)); }
     }
 
-    public DateTimeOffset? MetDate
+    /// <summary>Avalonia 12 의 CalendarDatePicker.SelectedDate 는 DateTime? 이에요 (DateTimeOffset 이면 변환 오류 문구가 떠요).</summary>
+    public DateTime? MetDate
     {
-        get => _pk.MetDate is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue)) : null;
+        get => _pk.MetDate is { } d ? d.ToDateTime(TimeOnly.MinValue) : null;
         set
         {
             if (_loading || value is null) return;
