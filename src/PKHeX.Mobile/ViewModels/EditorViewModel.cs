@@ -177,6 +177,8 @@ public sealed partial class EditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(EVTotal));
         OnPropertyChanged(nameof(IVTotal));
         OnPropertyChanged(nameof(HiddenPower));
+        OnPropertyChanged(nameof(HiddenPowerType));
+        OnPropertyChanged(nameof(HasHiddenPower));
         OnPropertyChanged(nameof(Title));
         ScheduleLegality();
     }
@@ -524,15 +526,120 @@ public sealed partial class EditorViewModel : ViewModelBase
     public int MaxEV => _pk.MaxEV;
     public int IVTotal => _pk.IVTotal;
     public int EVTotal => _pk.EVTotal;
+    // ───────── 잠재파워 (2~7세대, 레츠고 제외) ─────────
+    public bool HasHiddenPower => _pk.Species != 0 && _pk.Format is >= 2 and <= 7 && _pk is not PB7;
+
     public string HiddenPower
     {
         get
         {
-            if (_pk.Format > 7 || _pk.Species == 0) return "";
+            if (!HasHiddenPower) return "";
             Span<int> ivs = stackalloc int[6];
             _pk.GetIVs(ivs);
-            return $"잠재파워: {GameInfo.Strings.types[1 + Core.HiddenPower.GetType(ivs, _pk.Context)]}";
+            var t = Core.HiddenPower.GetType(ivs, _pk.Context);
+            return $"잠재파워: {GameInfo.Strings.types[1 + t]} · 위력 {HiddenPowerPower(ivs)}";
         }
+    }
+
+    /// <summary>잠재파워 위력: 2세대 31~70, 3~5세대 30~70, 6세대 이후 60 고정.</summary>
+    private int HiddenPowerPower(ReadOnlySpan<int> ivs)
+    {
+        if (_pk.Context.IsEraGameBoy)
+        {
+            // DV 순서: HP, 공격, 방어, 스피드, 특수, 특수 (0x8 비트 = 상위 비트)
+            int x = ((ivs[4] >> 3) & 1) | (((ivs[3] >> 3) & 1) << 1) | (((ivs[2] >> 3) & 1) << 2) | (((ivs[1] >> 3) & 1) << 3);
+            return ((5 * x) + (ivs[4] & 3)) / 2 + 31;
+        }
+        if (_pk.Format >= 6) return 60;
+        int sum = 0;
+        for (int i = 0; i < 6; i++) sum |= ((ivs[i] >> 1) & 1) << i;
+        return (sum * 40 / 63) + 30;
+    }
+
+    public IReadOnlyList<ComboItem> HiddenPowerTypeList { get; } =
+        Enumerable.Range(0, 16).Select(i => new ComboItem(GameInfo.Strings.types[1 + i], i)).ToArray();
+
+    public ComboItem? HiddenPowerType
+    {
+        get
+        {
+            if (!HasHiddenPower) return null;
+            Span<int> ivs = stackalloc int[6];
+            _pk.GetIVs(ivs);
+            return Find(HiddenPowerTypeList, Core.HiddenPower.GetType(ivs, _pk.Context));
+        }
+        set
+        {
+            if (_loading || value is null || !HasHiddenPower) return;
+            Span<int> cur = stackalloc int[6];
+            _pk.GetIVs(cur);
+            if (Core.HiddenPower.GetType(cur, _pk.Context) == value.Value)
+                return; // 화면 갱신으로 같은 타입이 다시 들어올 때는 개체값을 건드리지 않음
+            ApplyHiddenPower(value.Value);
+        }
+    }
+
+    /// <summary>
+    /// 고른 잠재파워 타입에서 가능한 '최대 개체값'으로 맞추기.
+    /// 31(=최대) 개수가 가장 많은 조합 → 같으면 스피드 > 특공 > HP > 특방 > 방어 > 공격 순으로 31을 남김.
+    /// 얼음은 최대 조합이 스피드 30이라, 스피드 31을 지키는 조합 중 최대로 (31/30/30/31/31/31).
+    /// 3·4세대 출신처럼 개체값이 PID 와 묶여 있으면 바꾸는 순간 부적법이 되므로 되돌려요.
+    /// </summary>
+    private void ApplyHiddenPower(int type)
+    {
+        var old = new int[6];
+        _pk.GetIVs(old);
+        var wasValid = new LegalityAnalysis(_pk).Valid;
+
+        var ivs = BestHiddenPowerIVs(type, _pk.Context, _pk.MaxIV);
+        _pk.SetIVs(ivs);
+
+        var nowValid = new LegalityAnalysis(_pk).Valid;
+        if (wasValid && !nowValid)
+        {
+            _pk.SetIVs(old);
+            var why = _pk.Generation is 3 or 4 ? "3·4세대 출신은 개체값이 PID 와 묶여 있어서"
+                : _pk.Context.IsEraGameBoy ? "1·2세대는 개체값이 성별·이로치와 묶여 있어서"
+                : "이 포켓몬은 개체값이 고정된 만남이라";
+            _main.Toast($"{why} 바꾸면 부적법해져요. 원래 개체값으로 유지했어요.", true);
+            Touch(nameof(HiddenPowerType));
+            return;
+        }
+        Touch(nameof(HiddenPowerType));
+        Span<int> now = stackalloc int[6];
+        _pk.GetIVs(now);
+        _main.Toast($"잠재파워 {GameInfo.Strings.types[1 + type]}: {string.Join("/", DisplayOrder(now))} (HP/공/방/특공/특방/스핏)");
+    }
+
+    private static IEnumerable<int> DisplayOrder(ReadOnlySpan<int> v) => [v[0], v[1], v[2], v[4], v[5], v[3]];
+
+    /// <summary>내부 순서(HP, 공격, 방어, 스피드, 특공, 특방) 개체값.</summary>
+    public static int[] BestHiddenPowerIVs(int type, EntityContext context, int maxIV)
+    {
+        if (context.IsEraGameBoy)
+        {
+            // 2세대: 공격·방어 DV 의 아래 2비트로 타입이 정해짐. 나머지는 15 유지 (위력도 최대).
+            var gb = new[] { 15, 15, 15, 15, 15, 15 };
+            Core.HiddenPower.SetIVs(type, gb, context);
+            return gb;
+        }
+
+        // 3세대 이후: 각 개체값 마지막 비트 6개로 타입 결정, 31/30 은 위력도 최대(70)
+        int[] tieOrder = [3, 4, 0, 5, 2, 1]; // 스피드, 특공, HP, 특방, 방어, 공격
+        int best = -1, bestScore = -1;
+        for (int bits = 0; bits < 64; bits++)
+        {
+            if (bits * 15 / 63 != type) continue;
+            if (type == 13 && ((bits >> 3) & 1) == 0) continue; // 얼음: 스피드 31 유지
+            int score = System.Numerics.BitOperations.PopCount((uint)bits) * 1000;
+            for (int k = 0; k < tieOrder.Length; k++)
+                if (((bits >> tieOrder[k]) & 1) != 0) score += 1 << (tieOrder.Length - k);
+            if (score > bestScore) { bestScore = score; best = bits; }
+        }
+        var ivs = new int[6];
+        for (int i = 0; i < 6; i++)
+            ivs[i] = maxIV - 1 + ((best >> i) & 1);
+        return ivs;
     }
 
     public bool HasTeraType => _pk is ITeraType;

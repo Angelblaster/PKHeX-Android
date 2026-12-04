@@ -19,6 +19,39 @@ var outDir = args.Length > 0 ? args[0] : "shots";
 Directory.CreateDirectory(outDir);
 
 await PKHeXRuntime.InitializeAsync();
+if (Environment.GetEnvironmentVariable("HPTEST") == "1")
+{
+    // 잠재파워 타입별 최대 개체값 표 (표시 순서 HP/공/방/특공/특방/스핏)
+    foreach (var ctx in new[] { EntityContext.Gen2, EntityContext.Gen4, EntityContext.Gen7 })
+    {
+        int max = ctx == EntityContext.Gen2 ? 15 : 31;
+        Console.WriteLine($"== {ctx}");
+        for (int t = 0; t < 16; t++)
+        {
+            var v = EditorViewModel.BestHiddenPowerIVs(t, ctx, max);
+            var got = HiddenPower.GetType(v, ctx);
+            int pw;
+            if (ctx == EntityContext.Gen2) { int x = ((v[4] >> 3) & 1) | (((v[3] >> 3) & 1) << 1) | (((v[2] >> 3) & 1) << 2) | (((v[1] >> 3) & 1) << 3); pw = ((5 * x) + (v[4] & 3)) / 2 + 31; }
+            else { int sum = 0; for (int i = 0; i < 6; i++) sum |= ((v[i] >> 1) & 1) << i; pw = (sum * 40 / 63) + 30; }
+            Console.WriteLine($"  {GameInfo.Strings.types[1 + t],-4} {v[0]}/{v[1]}/{v[2]}/{v[4]}/{v[5]}/{v[3]}  타입확인 {(got == t ? "OK" : "FAIL " + got)}  위력 {pw}");
+        }
+    }
+    // 실제 포켓몬으로 적법성: 7세대 야생 / 4세대(PID 묶임) 
+    foreach (var g in new[] { GameVersion.US, GameVersion.OR, GameVersion.B2, GameVersion.HG, GameVersion.E, GameVersion.C })
+    {
+        var hs = BlankSaveFile.Get(g, "ANGEL", LanguageID.English);
+        var mons = hs.GenerateLivingDex(hs.Personal).Where(x => new LegalityAnalysis(x).Valid).Take(40).ToList();
+        int hok = 0, illegal = 0;
+        foreach (var m in mons)
+        {
+            var c = m.Clone();
+            c.SetIVs(EditorViewModel.BestHiddenPowerIVs(13, c.Context, c.MaxIV));
+            if (new LegalityAnalysis(c).Valid) hok++; else illegal++;
+        }
+        Console.WriteLine($"[{g}] 잠재파워 얼음 적용 {mons.Count}마리: 적법 유지 {hok}, 부적법(앱은 되돌림) {illegal}");
+    }
+    return;
+}
 
 if (Environment.GetEnvironmentVariable("VERTEST") == "1")
 {
