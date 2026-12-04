@@ -537,7 +537,7 @@ public sealed partial class EditorViewModel : ViewModelBase
             Span<int> ivs = stackalloc int[6];
             _pk.GetIVs(ivs);
             var t = Core.HiddenPower.GetType(ivs, _pk.Context);
-            return $"잠재파워: {GameInfo.Strings.types[1 + t]} · 위력 {HiddenPowerPower(ivs)}";
+            return $"잠재파워: {HiddenPowerNames[t]} · 위력 {HiddenPowerPower(ivs)}";
         }
     }
 
@@ -556,8 +556,12 @@ public sealed partial class EditorViewModel : ViewModelBase
         return (sum * 40 / 63) + 30;
     }
 
+    /// <summary>잠재파워 타입 이름 (노말·페어리는 잠재파워로 나올 수 없어서 16종)</summary>
+    private static readonly string[] HiddenPowerNames =
+        ["격투", "비행", "독", "땅", "바위", "벌레", "고스트", "강철", "불", "물", "풀", "전기", "에스퍼", "얼음", "드래곤", "악"];
+
     public IReadOnlyList<ComboItem> HiddenPowerTypeList { get; } =
-        Enumerable.Range(0, 16).Select(i => new ComboItem(GameInfo.Strings.types[1 + i], i)).ToArray();
+        HiddenPowerNames.Select((n, i) => new ComboItem(n, i)).ToArray();
 
     public ComboItem? HiddenPowerType
     {
@@ -609,7 +613,7 @@ public sealed partial class EditorViewModel : ViewModelBase
         Span<int> now = stackalloc int[6];
         _pk.GetIVs(now);
         var note = !_pk.Context.IsEraGameBoy && HiddenPowerNeedsEvenSpeed(type) ? " · 이 타입은 스피드가 짝수여야 해서 30이에요" : "";
-        _main.Toast($"잠재파워 {GameInfo.Strings.types[1 + type]}: {string.Join("/", DisplayOrder(now))} (HP/공/방/특공/특방/스핏){note}");
+        _main.Toast($"잠재파워 {HiddenPowerNames[type]}: {string.Join("/", DisplayOrder(now))} (HP/공/방/특공/특방/스핏){note}");
     }
 
     private static IEnumerable<int> DisplayOrder(ReadOnlySpan<int> v) => [v[0], v[1], v[2], v[4], v[5], v[3]];
