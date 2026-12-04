@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -45,6 +46,30 @@ public partial class MainView : UserControl
             _insets.SafeAreaChanged += (_, _) => ApplyInsets();
             ApplyInsets();
         }
+
+        // 키보드: edge-to-edge 에선 adjustResize 가 안 먹어서, 키보드 높이만큼 내용을 줄이고
+        // 입력 중인 칸이 키보드 위로 보이게 스크롤 (예: 폴드 접힘 화면에서 4번째 기술 칸)
+        _pane = _top.InputPane;
+        if (_pane is not null)
+            _pane.StateChanged += (_, e) => ApplyKeyboard(e.NewState == InputPaneState.Open ? e.EndRect.Height : 0);
+    }
+
+    private IInputPane? _pane;
+    private double _keyboard;
+
+    private void ApplyKeyboard(double height)
+    {
+        _keyboard = height;
+        ApplyInsets();
+        if (height <= 0) return;
+        Avalonia.Threading.DispatcherTimer.RunOnce(BringFocusedIntoView, TimeSpan.FromMilliseconds(120));
+        Avalonia.Threading.DispatcherTimer.RunOnce(BringFocusedIntoView, TimeSpan.FromMilliseconds(400));
+    }
+
+    private void BringFocusedIntoView()
+    {
+        if (_top?.FocusManager?.GetFocusedElement() is Control c)
+            c.BringIntoView(new Rect(-8, -24, c.Bounds.Width + 16, c.Bounds.Height + 48));
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -59,7 +84,10 @@ public partial class MainView : UserControl
         var t = _insets?.SafeAreaPadding ?? default;
         HeaderBar.Padding = new Thickness(18 + t.Left, 12 + t.Top, 8 + t.Right, 14);
         BottomNav.Padding = new Thickness(t.Left, 0, t.Right, t.Bottom);
-        ContentGrid.Margin = new Thickness(t.Left, 0, t.Right, _vm?.IsWide == true ? t.Bottom : 0);
+        // 키보드가 열려 있으면 아래 탭바를 숨기고, 내용 영역 아래를 키보드 높이만큼 비워요.
+        var kb = _keyboard > 0;
+        BottomNav.IsVisible = !kb && _vm?.IsWide != true;
+        ContentGrid.Margin = new Thickness(t.Left, 0, t.Right, kb ? _keyboard : _vm?.IsWide == true ? t.Bottom : 0);
     }
 
     private void OnBackRequested(object? sender, RoutedEventArgs e)

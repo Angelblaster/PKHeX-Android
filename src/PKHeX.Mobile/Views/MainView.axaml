@@ -92,7 +92,7 @@
     </Grid>
 
     <!-- ── 하단 내비게이션 (폰) ── -->
-    <Border Grid.Row="2" x:Name="BottomNav" IsVisible="{Binding !IsWide}" Background="{DynamicResource NavBackground}"
+    <Border Grid.Row="2" x:Name="BottomNav" Background="{DynamicResource NavBackground}"
             BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0">
       <UniformGrid Columns="5">
         <RadioButton Classes="nav" GroupName="nav" Content="박스" Tag="{StaticResource IconBox}" IsChecked="{Binding IsBoxPage}" />

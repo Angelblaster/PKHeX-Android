@@ -94,6 +94,31 @@
               <TextBlock Text="쇼다운 복사" Foreground="{DynamicResource Brand}" />
             </StackPanel>
           </Button>
+          <Button Classes="tonal" IsVisible="{Binding CanCopyToBox}" Command="{Binding RefreshCopyTargetCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconBox}" />
+              <TextBlock Text="박스에 복사" Foreground="{DynamicResource Brand}" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="Bottom">
+                <StackPanel Spacing="10" Width="270" Margin="4">
+                  <TextBlock Text="편집 중인 포켓몬을 복사할 곳" FontWeight="Bold" />
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="박스" />
+                    <ComboBox ItemsSource="{Binding CopyBoxNames}" SelectedIndex="{Binding CopyBox}" HorizontalAlignment="Stretch" MaxDropDownHeight="320" />
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="칸" />
+                    <ComboBox ItemsSource="{Binding CopySlotNames}" SelectedIndex="{Binding CopySlot}" HorizontalAlignment="Stretch" MaxDropDownHeight="320" />
+                  </StackPanel>
+                  <TextBlock Classes="caption" Text="{Binding CopyTargetInfo}" TextWrapping="Wrap" />
+                  <Button Classes="primary" HorizontalAlignment="Stretch" Command="{Binding CopyToBoxCommand}">
+                    <TextBlock Text="이 칸에 복사" Foreground="White" HorizontalAlignment="Center" />
+                  </Button>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
         </WrapPanel>
       </Grid>
     </Border>
@@ -157,7 +182,10 @@
               </StackPanel>
               <StackPanel IsVisible="{Binding HasFriendship}">
                 <TextBlock Classes="label" Text="친밀도" />
-                <TextBox Text="{Binding Friendship, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding Friendship, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
+                  <Button Grid.Column="1" Content="최대" Margin="8,0,0,0" Command="{Binding MaxFriendshipCommand}" />
+                </Grid>
               </StackPanel>
               <StackPanel>
                 <TextBlock Classes="label" Text="국적 (언어)" />
@@ -250,6 +278,7 @@
               </StackPanel>
               <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,4,0,0">
                 <Button Classes="tonal" Content="개체값 모두 최대" Command="{Binding MaxIVsCommand}" />
+                <Button Classes="tonal" Content="노력치 모두 최대 (65535)" Command="{Binding MaxEVsGBCommand}" IsVisible="{Binding IsGameBoyEV}" />
                 <Button Content="노력치 초기화" Command="{Binding ClearEVsCommand}" />
               </WrapPanel>
               <Border IsVisible="{Binding HasHyperTrain}" Background="{DynamicResource ChipBackground}" CornerRadius="14" Padding="12,10" Margin="0,8,0,0">
@@ -407,7 +436,10 @@
                   </StackPanel>
                   <StackPanel>
                     <TextBlock Classes="label" Text="소유자 친밀도" />
-                    <TextBox Text="{Binding HandlerFriendship, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBox Text="{Binding HandlerFriendship, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" />
+                      <Button Grid.Column="1" Content="최대" Margin="8,0,0,0" Command="{Binding MaxHandlerFriendshipCommand}" />
+                    </Grid>
                   </StackPanel>
                 </c:AdaptiveGrid>
               </StackPanel>

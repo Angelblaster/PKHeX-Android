@@ -135,6 +135,69 @@ public sealed partial class EditorViewModel : ViewModelBase
         RefreshDerived();
     }
 
+    // ───────── 편집 중인 포켓몬을 원하는 박스·칸에 바로 복사 ─────────
+    public bool CanCopyToBox => Sav is { BoxCount: > 0 };
+    public IReadOnlyList<string> CopyBoxNames => _main.Box.BoxNames;
+    public IReadOnlyList<string> CopySlotNames =>
+        Enumerable.Range(1, Sav?.BoxSlotCount ?? 30).Select(i => $"{i}번 칸").ToArray();
+
+    private int _copyBox, _copySlot;
+    public int CopyBox { get => _copyBox; set { if (SetProperty(ref _copyBox, value)) OnPropertyChanged(nameof(CopyTargetInfo)); } }
+    public int CopySlot { get => _copySlot; set { if (SetProperty(ref _copySlot, value)) OnPropertyChanged(nameof(CopyTargetInfo)); } }
+
+    public string CopyTargetInfo
+    {
+        get
+        {
+            if (Sav is not { } sav || _copyBox < 0 || _copyBox >= sav.BoxCount || _copySlot < 0 || _copySlot >= sav.BoxSlotCount) return "";
+            var cur = sav.GetBoxSlotAtIndex(_copyBox, _copySlot);
+            return cur.Species == 0 ? "빈 칸이에요" : $"지금: {GameInfo.Strings.Species[cur.Species]} Lv.{cur.CurrentLevel} (덮어써요)";
+        }
+    }
+
+    private DateTime _overwriteArmed;
+
+    [RelayCommand]
+    private void CopyToBox()
+    {
+        if (Sav is not { } sav) { _main.Toast("먼저 세이브 파일을 열어 주세요.", true); return; }
+        if (_pk.Species == 0) { _main.Toast("빈 포켓몬은 복사할 수 없어요.", true); return; }
+        int box = Math.Clamp(_copyBox, 0, sav.BoxCount - 1), slot = Math.Clamp(_copySlot, 0, sav.BoxSlotCount - 1);
+        var cur = sav.GetBoxSlotAtIndex(box, slot);
+        if (cur.Species != 0 && DateTime.UtcNow - _overwriteArmed > TimeSpan.FromSeconds(3))
+        {
+            _overwriteArmed = DateTime.UtcNow;
+            _main.Toast($"{box + 1}번 박스 {slot + 1}번 칸에 {GameInfo.Strings.Species[cur.Species]}가 있어요. 덮어쓰려면 3초 안에 한 번 더 눌러 주세요.", true);
+            return;
+        }
+        _overwriteArmed = default;
+        try
+        {
+            sav.SetBoxSlotAtIndex(Export(), box, slot);
+            _main.MarkDirty();
+            _main.Box.Refresh();
+            OnPropertyChanged(nameof(CopyTargetInfo));
+            _main.Toast($"{box + 1}번 박스 {slot + 1}번 칸에 복사했어요.");
+        }
+        catch (Exception ex)
+        {
+            _main.Toast("복사 실패: " + ex.Message, true);
+        }
+    }
+
+    [RelayCommand]
+    private void RefreshCopyTarget()
+    {
+        OnPropertyChanged(nameof(CanCopyToBox));
+        OnPropertyChanged(nameof(CopySlotNames));
+        if (Sav is { } sav)
+        {
+            if (_copyBox >= sav.BoxCount) CopyBox = 0;
+            if (_copySlot >= sav.BoxSlotCount) CopySlot = 0;
+        }
+        OnPropertyChanged(nameof(CopyTargetInfo));
+    }
+
     public PKM Export()
     {
         var pk = _pk.Clone();
@@ -393,6 +456,23 @@ public sealed partial class EditorViewModel : ViewModelBase
             _pk.CurrentFriendship = (byte)Math.Clamp(value, 0, 255);
             Touch(nameof(Friendship));
         }
+    }
+
+    /// <summary>친밀도 최대(255). 알은 친밀도 칸이 부화 걸음수라 건드리지 않아요.</summary>
+    [RelayCommand]
+    private void MaxFriendship()
+    {
+        if (_pk.IsEgg) { _main.Toast("알은 친밀도 칸이 부화까지 남은 걸음수라 최대로 할 수 없어요.", true); return; }
+        _pk.CurrentFriendship = 255;
+        Touch(nameof(Friendship));
+    }
+
+    [RelayCommand]
+    private void MaxHandlerFriendship()
+    {
+        if (_pk.IsEgg) return;
+        _pk.HandlingTrainerFriendship = 255;
+        Touch(nameof(HandlerFriendship));
     }
 
     public bool IsEgg
@@ -707,6 +787,27 @@ public sealed partial class EditorViewModel : ViewModelBase
         Span<int> ivs = stackalloc int[6];
         ivs.Fill(_pk.MaxIV);
         _pk.SetIVs(ivs);
+        Touch();
+    }
+
+    /// <summary>1·2세대 노력치(경험치) 모두 최대 65535. 바꾼 뒤 부적법해지면 되돌려요.</summary>
+    public bool IsGameBoyEV => Fmt <= 2 && _pk.Species != 0;
+
+    [RelayCommand]
+    private void MaxEVsGB()
+    {
+        if (!IsGameBoyEV) return;
+        Span<int> old = stackalloc int[6];
+        _pk.GetEVs(old);
+        var wasValid = new LegalityAnalysis(_pk).Valid;
+        Span<int> evs = stackalloc int[6];
+        evs.Fill(_pk.MaxEV);
+        _pk.SetEVs(evs);
+        if (wasValid && !new LegalityAnalysis(_pk).Valid)
+        {
+            _pk.SetEVs(old);
+            _main.Toast("이 포켓몬은 노력치를 최대로 하면 부적법해져요. 원래 값으로 유지했어요.", true);
+        }
         Touch();
     }
 

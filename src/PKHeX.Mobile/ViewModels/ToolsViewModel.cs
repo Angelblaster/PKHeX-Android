@@ -210,6 +210,9 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
         OnPropertyChanged(nameof(Money));
         OnPropertyChanged(nameof(HasMoney));
         OnPropertyChanged(nameof(PlayTime));
+        OnPropertyChanged(nameof(PlayHours));
+        OnPropertyChanged(nameof(PlayMinutes));
+        OnPropertyChanged(nameof(PlaySeconds));
     }
 
     public string TrainerName
@@ -263,6 +266,36 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
     }
 
     public string PlayTime => main.Sav?.PlayTimeString ?? "";
+
+    /// <summary>플레이 시간 최대 시: 1·2세대 255, 그 외 게임 표시 한도 999</summary>
+    private int MaxHours => main.Sav is { Generation: <= 2 } ? 255 : 999;
+
+    public int PlayHours
+    {
+        get => main.Sav?.PlayedHours ?? 0;
+        set => SetPlay(s => s.PlayedHours = Math.Clamp(value, 0, MaxHours));
+    }
+    public int PlayMinutes
+    {
+        get => main.Sav?.PlayedMinutes ?? 0;
+        set => SetPlay(s => s.PlayedMinutes = Math.Clamp(value, 0, 59));
+    }
+    public int PlaySeconds
+    {
+        get => main.Sav?.PlayedSeconds ?? 0;
+        set => SetPlay(s => s.PlayedSeconds = Math.Clamp(value, 0, 59));
+    }
+
+    private void SetPlay(Action<SaveFile> set)
+    {
+        if (main.Sav is not { } s) return;
+        try { set(s); main.MarkDirty(); }
+        catch (Exception ex) { main.Toast("플레이 시간 변경 실패: " + ex.Message, true); }
+        OnPropertyChanged(nameof(PlayHours));
+        OnPropertyChanged(nameof(PlayMinutes));
+        OnPropertyChanged(nameof(PlaySeconds));
+        OnPropertyChanged(nameof(PlayTime));
+    }
 
     [RelayCommand]
     private void MaxMoney()

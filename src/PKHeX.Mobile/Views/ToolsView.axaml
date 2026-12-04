@@ -99,9 +99,16 @@
               <TextBlock Classes="label" Text="성별" />
               <ToggleSwitch IsChecked="{Binding TrainerFemale}" OnContent="여성" OffContent="남성" />
             </StackPanel>
-            <StackPanel>
+            <StackPanel c:AdaptiveGrid.ColumnSpan="2">
               <TextBlock Classes="label" Text="플레이 시간" />
-              <TextBlock Text="{Binding PlayTime}" FontSize="15" Margin="2,10,0,0" />
+              <Grid ColumnDefinitions="*,Auto,*,Auto,*,Auto">
+                <TextBox Grid.Column="0" Text="{Binding PlayHours, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" MaxLength="3" HorizontalContentAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="시간" VerticalAlignment="Center" Margin="4,0,8,0" />
+                <TextBox Grid.Column="2" Text="{Binding PlayMinutes, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" MaxLength="2" HorizontalContentAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="분" VerticalAlignment="Center" Margin="4,0,8,0" />
+                <TextBox Grid.Column="4" Text="{Binding PlaySeconds, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" MaxLength="2" HorizontalContentAlignment="Center" />
+                <TextBlock Grid.Column="5" Text="초" VerticalAlignment="Center" Margin="4,0,0,0" />
+              </Grid>
             </StackPanel>
             <StackPanel c:AdaptiveGrid.ColumnSpan="2" IsVisible="{Binding HasMoney}">
               <TextBlock Classes="label" Text="소지금" />

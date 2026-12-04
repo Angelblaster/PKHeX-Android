@@ -19,6 +19,34 @@ var outDir = args.Length > 0 ? args[0] : "shots";
 Directory.CreateDirectory(outDir);
 
 await PKHeXRuntime.InitializeAsync();
+if (Environment.GetEnvironmentVariable("Q4TEST") == "1")
+{
+    foreach (var g in new[] { GameVersion.YW, GameVersion.RD, GameVersion.GD, GameVersion.C })
+    {
+        var qs = BlankSaveFile.Get(g, "ANGEL", LanguageID.English);
+        var mons = qs.GenerateLivingDex(qs.Personal).Where(x => new LegalityAnalysis(x).Valid).ToList();
+        int keep = 0, bad4 = 0;
+        foreach (var m in mons)
+        {
+            var c = m.Clone(); Span<int> e = stackalloc int[6]; e.Fill(c.MaxEV); c.SetEVs(e);
+            c.CurrentFriendship = 255;
+            if (new LegalityAnalysis(c).Valid) keep++; else bad4++;
+        }
+        Console.WriteLine($"[{g}] 노력치 65535 + 친밀도 255: 적법 {keep} / 부적법 {bad4}");
+    }
+    foreach (var g in new[] { GameVersion.RD, GameVersion.C, GameVersion.E, GameVersion.HG, GameVersion.B2, GameVersion.OR, GameVersion.US, GameVersion.SW, GameVersion.BD, GameVersion.PLA, GameVersion.SL, GameVersion.ZA })
+    {
+        var qs = BlankSaveFile.Get(g, "ANGEL", LanguageID.English);
+        int mh = qs.Generation <= 2 ? 255 : 999;
+        if (Environment.GetEnvironmentVariable("NOPT") != "1") { qs.PlayedHours = mh; qs.PlayedMinutes = 59; qs.PlayedSeconds = 59; }
+        string back;
+        try { var re = SaveUtil.GetSaveFile(qs.Write().ToArray()); back = re?.PlayTimeString ?? "(빈 세이브라 재인식 안 됨) 현재값 " + qs.PlayTimeString; }
+        catch (Exception ex) { back = "예외 " + ex.Message + " / 현재값 " + qs.PlayTimeString; }
+        Console.WriteLine($"[{g}] 플레이 시간 {mh}:59:59 → {back}");
+    }
+    return;
+}
+
 if (Environment.GetEnvironmentVariable("HPTEST") == "1")
 {
     // 잠재파워 타입별 최대 개체값 표 (표시 순서 HP/공/방/특공/특방/스핏)
