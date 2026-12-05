@@ -80,18 +80,19 @@
           </ComboBox>
         </Grid>
 
+        <TextBlock DockPanel.Dock="Top" Classes="caption compactonly" Text="체크 왼쪽 = 봄 · 오른쪽 = 잡음" Margin="4,0,0,6" />
         <ListBox Classes="rows" ItemsSource="{Binding Rows}" Background="Transparent">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:DexRowViewModel">
               <Border Background="{DynamicResource SlotEmpty}" CornerRadius="12" Padding="8,4">
-                <Grid ColumnDefinitions="52,46,*,Auto,Auto">
+                <Grid Classes="dexrow">
                   <Viewbox Height="40">
                     <Image Source="{Binding Sprite}" Width="68" Height="56" />
                   </Viewbox>
                   <TextBlock Grid.Column="1" Text="{Binding Number}" Classes="caption" VerticalAlignment="Center" Margin="4,0" />
                   <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  <CheckBox Grid.Column="3" Content="봄" IsChecked="{Binding Seen}" Margin="6,0" />
-                  <CheckBox Grid.Column="4" Content="잡음" IsChecked="{Binding Caught}" />
+                  <CheckBox Grid.Column="3" IsChecked="{Binding Seen}" Margin="6,0" ToolTip.Tip="봄"><TextBlock Classes="cblabel" Text="봄" /></CheckBox>
+                  <CheckBox Grid.Column="4" IsChecked="{Binding Caught}" ToolTip.Tip="잡음"><TextBlock Classes="cblabel" Text="잡음" /></CheckBox>
                 </Grid>
               </Border>
             </DataTemplate>

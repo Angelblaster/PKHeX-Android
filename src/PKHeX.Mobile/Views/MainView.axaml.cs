@@ -126,6 +126,8 @@ public partial class MainView : UserControl
         if (change.Property == BoundsProperty && _vm is not null)
         {
             var wide = Bounds.Width >= WideBreakpoint;
+            // 폴드 접힘 화면처럼 좁은 폰: 글자·칸 배치를 촘촘하게
+            Classes.Set("compact", !wide && Bounds.Width > 0 && Bounds.Width < 380);
             if (_vm.IsWide != wide)
                 _vm.IsWide = wide;
             else if (wide)

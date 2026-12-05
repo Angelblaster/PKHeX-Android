@@ -19,6 +19,19 @@ var outDir = args.Length > 0 ? args[0] : "shots";
 Directory.CreateDirectory(outDir);
 
 await PKHeXRuntime.InitializeAsync();
+if (Environment.GetEnvironmentVariable("SIDTEST") == "1")
+{
+    var ssv = BlankSaveFile.Get(GameVersion.US, "ANGEL", LanguageID.Korean);
+    foreach (var w in EncounterEvent.MGDB_G6.Where(x => x.Species == 493 || x.CardID is 123 or 1053).Take(12))
+    {
+        var pk = w.ConvertToPKM(ssv);
+        var conv = EntityConverter.ConvertToType(pk, ssv.PKMType, out _) ?? pk;
+        if (w.CardID == 81) { var t = conv.Clone(); t.SID16 = 47465; var la1 = new LegalityAnalysis(conv); var la2 = new LegalityAnalysis(t); Console.WriteLine($"   PIDType={((WC6)w).PIDType} 원본 SID81 적법 {la1.Valid} / SID47465 적법 {la2.Valid} {(la2.Valid ? "" : la2.Report("ko").Split('\n').FirstOrDefault(l => l.Contains("SID") || l.Contains("ID") || l.Contains("이상한")))}"); }
+        Console.WriteLine($"#{w.CardID} shiny={w.IsShiny} {w.CardTitle} OT={w.OriginalTrainerName} TID16={w.TID16} SID16={w.SID16} | 변환 {conv.GetType().Name} 출신 {conv.Generation} fmt {conv.TrainerIDDisplayFormat} Display {conv.DisplayTID}/{conv.DisplaySID} TID16={conv.TID16} SID16={conv.SID16}");
+    }
+    return;
+}
+
 if (Environment.GetEnvironmentVariable("Q4TEST") == "1")
 {
     foreach (var g in new[] { GameVersion.YW, GameVersion.RD, GameVersion.GD, GameVersion.C })
@@ -455,6 +468,22 @@ Dispatcher.UIThread.Post(async () =>
             var med = vm.Bag.Pouches.First(x => x.Pouch.Type == InventoryType.Medicine);
             vm.Bag.Selected = med;
             med.GiveAllCommand.Execute(null);
+        }
+        if (Environment.GetEnvironmentVariable("FOLD") == "1")
+        {
+            // 갤럭시 Z 폴드2 접힘 화면 (약 320dp 폭)
+            double fw = 320, fh = 860;
+            await Shot("fold_box", fw, fh, vm => Pick(vm, 1), useSav: gsav);
+            await Shot("fold_editor", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, useSav: gsav);
+            await Shot("fold_stats", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, useSav: gsav, tab: 1);
+            await Shot("fold_moves", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, useSav: gsav, tab: 2);
+            await Shot("fold_trainer", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, tab: 3);
+            await Shot("fold_stats9", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, tab: 1);
+            await Shot("fold_bag", fw, fh, vm => { vm.Page = AppPage.Bag; vm.Bag.Selected!.GiveAllCommand.Execute(null); }, useSav: gsav);
+            await Shot("fold_dex", fw, fh, vm => { vm.Page = AppPage.Bag; vm.IsDexSub = true; }, useSav: gsav);
+            await Shot("fold_tools", fw, fh, vm => vm.Page = AppPage.Tools);
+            await Shot("fold_live", fw, fh, vm => vm.Page = AppPage.LiveHex);
+            return;
         }
         async Task EncShot(string n, double w, double h)
         {

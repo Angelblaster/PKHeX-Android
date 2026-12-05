@@ -229,7 +229,7 @@
         <TabItem Header="능력치">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="10,8,10,16" Spacing="6">
-              <Grid ColumnDefinitions="58,*,72,72,56,Auto" Margin="0,0,0,2">
+              <Grid Classes="statrow" Margin="0,0,0,2">
                 <TextBlock Classes="label" Text="" />
                 <TextBlock Grid.Column="1" Classes="label" Text="종족값" />
                 <TextBlock Grid.Column="2" Classes="label" Text="{Binding IVLabel}" HorizontalAlignment="Center" />
@@ -240,21 +240,21 @@
               <ItemsControl ItemsSource="{Binding Stats}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:StatRowViewModel">
-                    <Grid ColumnDefinitions="58,*,72,72,56,Auto" Margin="0,3">
-                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold"
+                    <Grid Classes="statrow" Margin="0,3">
+                      <TextBlock Classes="statname" Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold"
                                  Classes.up="{Binding IsUp}" Classes.down="{Binding IsDown}">
                         <TextBlock.Styles>
                           <Style Selector="TextBlock.up"><Setter Property="Foreground" Value="{StaticResource StatUp}" /></Style>
                           <Style Selector="TextBlock.down"><Setter Property="Foreground" Value="{StaticResource StatDown}" /></Style>
                         </TextBlock.Styles>
                       </TextBlock>
-                      <Grid Grid.Column="1" ColumnDefinitions="30,*" VerticalAlignment="Center" Margin="0,0,8,0">
+                      <Grid Grid.Column="1" ColumnDefinitions="30,*" VerticalAlignment="Center" Margin="0,0,8,0" Classes="statbase">
                         <TextBlock Text="{Binding Base}" FontSize="13" Classes="caption" VerticalAlignment="Center" />
-                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding BaseRatio}" Height="6" MinWidth="20" CornerRadius="3" VerticalAlignment="Center" />
+                        <ProgressBar Grid.Column="1" Classes="basebar" Minimum="0" Maximum="1" Value="{Binding BaseRatio}" Height="6" MinWidth="20" CornerRadius="3" VerticalAlignment="Center" />
                       </Grid>
                       <TextBox Grid.Column="2" Text="{Binding IV, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" Margin="2,0" HorizontalContentAlignment="Center" />
                       <TextBox Grid.Column="3" Text="{Binding EV, Converter={StaticResource Num}}" TextInputOptions.ContentType="Number" Margin="2,0" HorizontalContentAlignment="Center" />
-                      <TextBlock Grid.Column="4" Text="{Binding Total}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="4" Classes="stattotal" Text="{Binding Total}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center" />
                       <ToggleButton Grid.Column="5" Width="38" Height="38" Margin="6,0,0,0" Padding="0" CornerRadius="19"
                                     IsVisible="{Binding HasHyperTrain}" IsChecked="{Binding IsHyperTrained}" ToolTip.Tip="대단한 특훈">
                         <TextBlock Text="★" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />

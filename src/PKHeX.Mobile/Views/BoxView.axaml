@@ -77,7 +77,8 @@
         <Button Grid.Column="1" Classes="primary" HorizontalAlignment="Stretch" Margin="0,0,6,0" Command="{Binding WriteEditorCommand}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Data="{StaticResource IconDownload}" Foreground="White" />
-            <TextBlock Text="이 칸에 저장" Foreground="White" />
+            <TextBlock Classes="wideonly" Text="이 칸에 저장" Foreground="White" />
+            <TextBlock Classes="compactonly" Text="저장" Foreground="White" />
           </StackPanel>
         </Button>
         <Button Grid.Column="2" Classes.primary="{Binding MoveMode}" Command="{Binding ToggleMoveCommand}" Margin="0,0,6,0"
