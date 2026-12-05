@@ -207,7 +207,9 @@
     <Setter Property="MinWidth" Value="0" />
   </Style>
   <Style Selector=".compact ProgressBar.basebar"><Setter Property="IsVisible" Value="False" /></Style>
-  <Style Selector=".compact Grid.statrow"><Setter Property="c:GridLayout.Columns" Value="40,30,*,*,42,Auto" /></Style>
+  <Style Selector=".compact Grid.statrow"><Setter Property="c:GridLayout.Columns" Value="40,40,*,*,42,Auto" /></Style>
+  <Style Selector=".compact Grid.statrow > TextBox"><Setter Property="MinWidth" Value="0" /><Setter Property="Padding" Value="2,6" /><Setter Property="Margin" Value="1,0" /></Style>
+  <Style Selector=".compact TextBlock.basehead"><Setter Property="FontSize" Value="11.5" /></Style>
   <Style Selector=".compact Grid.statrow > TextBlock.statname"><Setter Property="FontSize" Value="13.5" /></Style>
   <Style Selector=".compact Grid.statrow > TextBlock.stattotal"><Setter Property="FontSize" Value="14.5" /></Style>
   <Style Selector=".compact Grid.statrow ToggleButton"><Setter Property="Width" Value="32" /><Setter Property="Height" Value="32" /><Setter Property="Margin" Value="3,0,0,0" /></Style>

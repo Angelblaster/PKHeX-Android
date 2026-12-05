@@ -231,7 +231,7 @@
             <StackPanel Margin="10,8,10,16" Spacing="6">
               <Grid Classes="statrow" Margin="0,0,0,2">
                 <TextBlock Classes="label" Text="" />
-                <TextBlock Grid.Column="1" Classes="label" Text="종족값" />
+                <TextBlock Grid.Column="1" Classes="label basehead" Text="종족값" TextWrapping="NoWrap" />
                 <TextBlock Grid.Column="2" Classes="label" Text="{Binding IVLabel}" HorizontalAlignment="Center" />
                 <TextBlock Grid.Column="3" Classes="label" Text="{Binding EVLabel}" HorizontalAlignment="Center" />
                 <TextBlock Grid.Column="4" Classes="label" Text="실수치" HorizontalAlignment="Right" />
