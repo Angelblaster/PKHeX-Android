@@ -525,6 +525,13 @@ async Task FlowTest()
     ed.Load(mons[9]);
     ed.SaveBackCommand.Execute(null);
     Check("새로 만든 포켓몬 → 빈칸에 저장", ed.Origin is { Party: false } o && fsav.GetBoxSlotAtIndex(o.Box, o.Slot).Species == mons[9].Species);
+    // 종류를 바꾸면 '고침'으로, ALM 적법화해도 꺼내 온 칸은 그대로
+    await Tap(2);
+    var other = ed.SpeciesList.First(x => x.Value == (int)Species.Pikachu);
+    ed.Species = other;
+    Check("종류 바꾸면 고친 것으로", ed.IsModified && ed.Origin == new SlotRef(false, 0, 2));
+    await ed.LegalizeCommand.ExecuteAsync(null);
+    Check("ALM 적법화 뒤에도 꺼내 온 칸 유지", ed.Origin == new SlotRef(false, 0, 2) && ed.IsModified);
     // 피커 검색: 초성
     var t2 = fvm.Picker.OpenAsync(new PKHeX.Mobile.Controls.PickerRequest("t", ed.SpeciesList, null, PKHeX.Mobile.Controls.PickerIcon.Species));
     fvm.Picker.Query = "ㄹㅈㅁ";

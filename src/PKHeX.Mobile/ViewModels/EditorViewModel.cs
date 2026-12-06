@@ -598,6 +598,7 @@ public sealed partial class EditorViewModel : ViewModelBase
                 _pk.ClearNickname();
             FixGender();
             _pk.RefreshAbility(Math.Clamp(_pk.AbilityNumber >> 1, 0, 2));
+            IsModified = true;
             OnPropertyChanged(string.Empty);
             foreach (var m in Moves) m.Refresh();
             RefreshExtras();
@@ -1292,6 +1293,7 @@ public sealed partial class EditorViewModel : ViewModelBase
         _pk.OriginalTrainerGender = sav.Gender;
         _pk.ID32 = sav.ID32;
         if (_pk.Language == 0) _pk.Language = sav.Language;
+        IsModified = true;
         OnPropertyChanged(string.Empty);
         RefreshDerived();
     }
@@ -1307,7 +1309,10 @@ public sealed partial class EditorViewModel : ViewModelBase
             ITrainerInfo tr = Sav ?? TrainerSettings.GetSavedTrainerData(_pk.Context);
             var src = _pk.Clone();
             var result = await Task.Run(() => tr.Legalize(src));
-            Load(result);
+            // 적법화해도 손에 든 포켓몬은 같은 포켓몬이라 꺼내 온 칸은 그대로, 고친 것으로 표시
+            var origin = Origin;
+            Load(result, origin);
+            IsModified = true;
             _main.Toast(new LegalityAnalysis(result).Valid ? "ALM 적법화 완료!" : "적법화를 시도했지만 아직 부적법 항목이 있어요.");
         }
         catch (MissingMethodException)
