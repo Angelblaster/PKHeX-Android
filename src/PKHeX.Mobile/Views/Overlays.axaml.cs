@@ -79,15 +79,16 @@ public partial class Overlays : UserControl
         bool wide = _vm?.IsWide == true;
         if (wide)
         {
-            ActionCard.MaxHeight = Math.Min(h * 0.8, 720);
-            PickerCard.Height = Math.Min(h * 0.82, 760);
+            ActionCard.MaxHeight = Math.Max(0, Math.Min(h * 0.8, 720));
+            PickerCard.Height = Math.Max(0, Math.Min(h * 0.82, 760));
             ActionCard.Padding = PickerCard.Padding = new Thickness(0, 4, 0, 4);
             ActionCard.Margin = PickerCard.Margin = new Thickness(0);
         }
         else
         {
-            ActionCard.MaxHeight = h * 0.86 - s.Top;
-            PickerCard.Height = h - s.Top - 28;
+            // 안드로이드는 처음 배치 때 높이를 아주 작게 주기도 해요 → 음수면 예외로 앱이 꺼지니 0 아래로 내려가지 않게
+            ActionCard.MaxHeight = Math.Max(0, h * 0.86 - s.Top);
+            PickerCard.Height = Math.Max(0, h - s.Top - 28);
             ActionCard.Padding = PickerCard.Padding = new Thickness(s.Left, 0, s.Right, s.Bottom);
             ActionCard.Margin = PickerCard.Margin = new Thickness(0);
         }

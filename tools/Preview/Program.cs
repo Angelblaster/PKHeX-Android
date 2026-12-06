@@ -554,6 +554,25 @@ Dispatcher.UIThread.Post(async () =>
         if (Environment.GetEnvironmentVariable("GIFTTEST") == "1") { await GiftTest(); return; }
         if (Environment.GetEnvironmentVariable("ENCTEST") == "1") { await EncTest(); return; }
         if (Environment.GetEnvironmentVariable("FLOWTEST") == "1") { await FlowTest(); return; }
+        if (Environment.GetEnvironmentVariable("TINYTEST") == "1")
+        {
+            // 안드로이드 시작 직후처럼 아주 작은 크기로 먼저 그려질 때 죽지 않는지 (크기 0 → 20 → 860)
+            foreach (var (tw, th) in new[] { (320.0, 1.0), (320.0, 20.0), (40.0, 20.0), (320.0, 860.0), (1480.0, 24.0) })
+            {
+                try
+                {
+                    var tvm = new MainViewModel();
+                    while (!tvm.IsReady) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+                    var tw2 = new Window { Width = tw, Height = th, Content = new MainView(), DataContext = tvm };
+                    tw2.Show();
+                    await Pump(6);
+                    tw2.Close();
+                    Console.WriteLine($"TINY OK {tw}x{th}");
+                }
+                catch (Exception ex) { Console.WriteLine($"TINY FAIL {tw}x{th}: {ex.GetType().Name} {ex.Message}"); }
+            }
+            return;
+        }
 
         // 2세대 데모 세이브 (골드): 성별 버그 확인용 포함
         var gsav = BlankSaveFile.Get(GameVersion.GD, "앤젤", LanguageID.Korean);

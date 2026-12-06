@@ -74,6 +74,8 @@ public sealed partial class MainViewModel : ViewModelBase
         IsReady = true;
         Box.Refresh();
         Editor.Load(EntityBlank.GetBlank(EntityContext.Gen9));
+        if (Services.CrashLog.TakeUnseen() is { } last)
+            Toast("지난번에 앱이 갑자기 꺼졌어요. 기록: " + last, true);
     }
 
     [ObservableProperty] private bool _isReady;
