@@ -302,7 +302,7 @@ public sealed partial class EditorViewModel : ViewModelBase
                 _pk.Form = 0;
             if (!_pk.IsNicknamed)
                 _pk.ClearNickname();
-            _pk.SetSaneGender(_pk.Gender);
+            FixGender();
             _pk.RefreshAbility(Math.Clamp(_pk.AbilityNumber >> 1, 0, 2));
             OnPropertyChanged(string.Empty);
             foreach (var m in Moves) m.Refresh();
@@ -372,7 +372,10 @@ public sealed partial class EditorViewModel : ViewModelBase
             if (_pk.Format < 8 || _pk.StatAlignment == old)
                 _pk.StatAlignment = _pk.Nature;
             if (_pk.Format <= 4) // 3~4세대는 성격이 PID 에 묶여 있음
+            {
+                FixGender(); // PID 재생성은 성별이 불가능한 값이면 끝나지 않음
                 _pk.SetPIDNature(_pk.Nature);
+            }
             Touch(nameof(Nature), nameof(StatNature));
         }
     }
@@ -397,6 +400,7 @@ public sealed partial class EditorViewModel : ViewModelBase
         {
             if (_loading || value < 0 || value == _pk.Form) return;
             _pk.Form = (byte)value;
+            FixGender(); // 폼마다 성별 비율이 다른 종(요가토 등)
             _pk.RefreshAbility(Math.Clamp(_pk.AbilityNumber >> 1, 0, 2));
             OnPropertyChanged(nameof(AbilityList));
             OnPropertyChanged(nameof(AbilityIndex));
@@ -518,11 +522,55 @@ public sealed partial class EditorViewModel : ViewModelBase
     public bool IsGenderless { get => _pk.Gender == 2; set { if (value) SetGender(2); } }
     public bool CanChangeGender => _pk.PersonalInfo.IsDualGender;
 
+    /// <summary>이 종(폼)이 가질 수 있는 성별인지. 성별이 있는 종은 ♂/♀ 만, 무성인 종은 무성만.</summary>
+    public bool IsGenderPossible(byte g)
+    {
+        var pi = _pk.PersonalInfo;
+        if (pi.Genderless) return g == 2;
+        if (pi.OnlyMale) return g == 0;
+        if (pi.OnlyFemale) return g == 1;
+        return g is 0 or 1;
+    }
+
+    /// <summary>
+    /// 성별 바꾸기. 불가능한 성별(예: 성별 있는 종의 '무성')은 받지 않아요.
+    /// PKHeX 는 1·2세대에서 공격 개체값을, 3~5세대에서 PID 를 '그 성별이 나올 때까지' 무작위로 다시 뽑는데,
+    /// 나올 수 없는 성별을 주면 그 반복이 끝나지 않아 앱이 멈추고 강제 종료 창이 떠요.
+    /// </summary>
     private void SetGender(byte g)
     {
-        if (_loading || _pk.Gender == g || !CanChangeGender) return;
+        if (_loading || _pk.Gender == g) return;
+        if (!IsGenderPossible(g))
+        {
+            // 화면의 선택 상태를 실제 값으로 되돌림 (바인딩 도중이라 한 박자 늦게)
+            Dispatcher.UIThread.Post(NotifyGender);
+            return;
+        }
         _pk.SetSaneGender(g);
         Touch();
+    }
+
+    private void NotifyGender()
+    {
+        OnPropertyChanged(nameof(Gender));
+        OnPropertyChanged(nameof(IsMale));
+        OnPropertyChanged(nameof(IsFemale));
+        OnPropertyChanged(nameof(IsGenderless));
+        OnPropertyChanged(nameof(CanChangeGender));
+    }
+
+    /// <summary>
+    /// 지금 성별이 이 종(폼)에서 불가능하면(종·폼을 바꿨거나 원래 데이터가 어긋난 경우) 가능한 성별로 맞춤.
+    /// 4·5세대처럼 성별이 PID 와 묶인 형식은 PID 를 바꾸지 않고 PID 가 가리키는 성별로 맞춰서 이로치 등을 지켜요.
+    /// (1~3세대는 성별을 개체값/PID 로 계산하므로 항상 가능한 값이라 할 일이 없음)
+    /// </summary>
+    private void FixGender()
+    {
+        if (_pk.Species == 0 || _pk.Format <= 2 || IsGenderPossible(_pk.Gender))
+            return;
+        var sane = _pk.GetSaneGender();
+        if (IsGenderPossible(sane))
+            _pk.Gender = sane;
     }
 
     // PID / 이로치
@@ -561,6 +609,7 @@ public sealed partial class EditorViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleShiny()
     {
+        FixGender(); // 3~5세대 이로치 PID 찾기도 성별을 조건으로 써서, 불가능한 성별이면 멈춤
         _pk.SetIsShiny(!_pk.IsShiny);
         Touch();
     }
@@ -596,6 +645,7 @@ public sealed partial class EditorViewModel : ViewModelBase
     [RelayCommand]
     private void RandomizePID()
     {
+        FixGender();
         _pk.SetPIDGender(_pk.Gender);
         Touch();
     }
