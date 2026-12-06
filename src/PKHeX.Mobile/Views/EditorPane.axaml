@@ -52,6 +52,14 @@
       <Setter Property="Height" Value="120" />
       <Setter Property="CornerRadius" Value="34" />
     </Style>
+    <!-- 구역 탭: 폰은 폭을 6등분, 넓은 화면은 탭마다 넉넉하게 -->
+    <Style Selector="UniformGrid.tabs">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="UniformGrid.tabs.wide">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Width" Value="468" />
+    </Style>
     <Style Selector="RadioButton.tab">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Margin" Value="2,0" />
@@ -125,7 +133,7 @@
     </Grid>
 
     <!-- ───────── 구역 ───────── -->
-    <UniformGrid Grid.Row="2" Rows="1" Columns="6" Margin="12,0,12,10" IsVisible="{Binding Editor.IsFilled}" MaxWidth="560" HorizontalAlignment="Left">
+    <UniformGrid Grid.Row="2" Classes="tabs" Classes.wide="{Binding IsWide}" Rows="1" Columns="6" Margin="12,0,12,10" IsVisible="{Binding Editor.IsFilled}">
       <RadioButton Classes="seg tab" GroupName="edtab" Content="기본" IsChecked="{Binding Editor.IsMainTab}" />
       <RadioButton Classes="seg tab" GroupName="edtab" Content="능력치" IsChecked="{Binding Editor.IsStatsTab}" />
       <RadioButton Classes="seg tab" GroupName="edtab" Content="기술" IsChecked="{Binding Editor.IsMovesTab}" />
