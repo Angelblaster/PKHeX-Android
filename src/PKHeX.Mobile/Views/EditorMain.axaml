@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.EditorMain"
+             x:DataType="vm:EditorViewModel">
+  <StackPanel Spacing="22">
+    <!-- 누구인지 -->
+    <c:FlowGrid>
+      <c:PickerField Label="종류" Items="{Binding SpeciesList}" SelectedItem="{Binding Species}" Icon="Species" SheetTitle="포켓몬 고르기" />
+      <StackPanel Spacing="6">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="label" Text="닉네임" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+            <TextBlock Classes="label" Text="직접 지음" VerticalAlignment="Center" />
+            <ToggleSwitch IsChecked="{Binding IsNicknamed}" Margin="0,-8" />
+          </StackPanel>
+        </Grid>
+        <TextBox Text="{Binding Nickname}" MaxLength="12" />
+      </StackPanel>
+      <c:PickerField Label="폼" Items="{Binding FormItems}" SelectedItem="{Binding FormItem}" IsVisible="{Binding HasForms}" />
+      <StackPanel Spacing="6" IsVisible="{Binding HasFormArgument}">
+        <TextBlock Classes="label" Text="폼 인수" />
+        <TextBox Text="{Binding FormArgument, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" />
+      </StackPanel>
+      <StackPanel Spacing="6" IsVisible="{Binding HasGender}">
+        <TextBlock Classes="label" Text="성별" />
+        <Border Classes="segbar" HorizontalAlignment="Left" IsVisible="{Binding CanChangeGender}">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Classes="seg" GroupName="gender" IsChecked="{Binding IsMale}">
+              <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Male}" Size="15" /><TextBlock Text="수컷" /></StackPanel>
+            </RadioButton>
+            <RadioButton Classes="seg" GroupName="gender" IsChecked="{Binding IsFemale}">
+              <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Female}" Size="15" /><TextBlock Text="암컷" /></StackPanel>
+            </RadioButton>
+          </StackPanel>
+        </Border>
+        <Border Classes="inset" Padding="12,0" MinHeight="44" IsVisible="{Binding !CanChangeGender}">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <c:Glyph Data="{StaticResource G.Male}" Size="16" IsVisible="{Binding ShowMale}" />
+            <c:Glyph Data="{StaticResource G.Female}" Size="16" IsVisible="{Binding ShowFemale}" />
+            <c:Glyph Data="{StaticResource G.Genderless}" Size="16" IsVisible="{Binding ShowGenderless}" />
+            <TextBlock Text="{Binding FixedGenderText}" Classes="soft" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </c:FlowGrid>
+
+    <!-- 성장 -->
+    <c:FlowGrid>
+      <Grid ColumnDefinitions="*,10,*">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="레벨" />
+          <TextBox Classes="num" Text="{Binding Level, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="3" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="6">
+          <TextBlock Classes="label" Text="경험치" />
+          <TextBox Classes="num" Text="{Binding EXP, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="8" />
+        </StackPanel>
+      </Grid>
+      <c:PickerField Label="성격" Items="{Binding NatureItems}" SelectedItem="{Binding NatureItem}" IsVisible="{Binding HasNature}" />
+      <c:PickerField Label="민트 (능력 보정)" Items="{Binding NatureItems}" SelectedItem="{Binding StatNatureItem}" IsVisible="{Binding HasStatNature}" />
+      <c:PickerField Label="특성" Items="{Binding AbilityItems}" SelectedItem="{Binding AbilityItem}" IsVisible="{Binding HasAbility}" />
+      <c:PickerField Label="지닌 물건" Items="{Binding ItemList}" SelectedItem="{Binding HeldItem}" Icon="Item" IsVisible="{Binding HasHeldItem}" Placeholder="없음" />
+      <StackPanel Spacing="6" IsVisible="{Binding HasFriendship}">
+        <TextBlock Classes="label" Text="친밀도" />
+        <Grid ColumnDefinitions="*,8,Auto">
+          <TextBox Classes="num" Text="{Binding Friendship, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="3" />
+          <Button Grid.Column="2" Classes="tonal small" Content="최대" Command="{Binding MaxFriendshipCommand}" MinHeight="44" />
+        </Grid>
+      </StackPanel>
+      <c:PickerField Label="볼" Items="{Binding BallList}" SelectedItem="{Binding Ball}" Icon="Ball" IsVisible="{Binding HasBall}" />
+      <c:PickerField Label="언어" Items="{Binding LanguageList}" SelectedItem="{Binding Language}" />
+      <c:PickerField Label="테라스탈 타입" Items="{Binding TeraTypeList}" SelectedItem="{Binding TeraType}" IsVisible="{Binding HasTeraType}" />
+    </c:FlowGrid>
+
+    <!-- 상태 -->
+    <Border Classes="inset" Padding="4,2">
+      <StackPanel>
+        <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="52" Margin="10,0" IsVisible="{Binding HasShiny}">
+          <c:Glyph Data="{StaticResource G.Star}" Size="20" Margin="0,0,12,0" Foreground="{DynamicResource AmberBrush}" IsFilled="{Binding IsShiny}" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="이로치" FontWeight="SemiBold" />
+            <TextBlock Classes="caption" FontSize="12" Text="PID(1·2세대는 개체값)를 다시 뽑아 바꿔요" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsShiny, Mode=OneWay}" Command="{Binding ToggleShinyCommand}" />
+        </Grid>
+        <Border Classes="hairline" Margin="10,0" IsVisible="{Binding HasEggFlag}" />
+        <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="52" Margin="10,0" IsVisible="{Binding HasEggFlag}">
+          <c:Glyph Data="{StaticResource G.Egg}" Size="20" Margin="0,0,12,0" />
+          <TextBlock Grid.Column="1" Text="알" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsEgg}" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- 개체 번호 -->
+    <c:FlowGrid IsVisible="{Binding HasPID}">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="label" Text="PID" />
+        <Grid ColumnDefinitions="*,8,Auto">
+          <TextBox Text="{Binding PID}" MaxLength="8" FontWeight="SemiBold" />
+          <Button Grid.Column="2" Classes="tonal small" MinHeight="44" Command="{Binding RandomizePIDCommand}" ToolTip.Tip="성별·성격을 지키며 다시 뽑기">
+            <c:Glyph Data="{StaticResource G.Dice}" Size="18" />
+          </Button>
+        </Grid>
+      </StackPanel>
+      <StackPanel Spacing="6" IsVisible="{Binding HasEC}">
+        <TextBlock Classes="label" Text="암호화 상수" />
+        <Grid ColumnDefinitions="*,8,Auto">
+          <TextBox Text="{Binding EncryptionConstant}" MaxLength="8" FontWeight="SemiBold" />
+          <Button Grid.Column="2" Classes="tonal small" MinHeight="44" Command="{Binding RandomizeECCommand}" ToolTip.Tip="적법성을 지키며 다시 뽑기">
+            <c:Glyph Data="{StaticResource G.Dice}" Size="18" />
+          </Button>
+        </Grid>
+      </StackPanel>
+    </c:FlowGrid>
+  </StackPanel>
+</UserControl>

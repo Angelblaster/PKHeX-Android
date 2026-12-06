@@ -225,31 +225,37 @@ bad.IV_ATK = 31; bad.CurrentLevel = 1; bad.Move1 = (ushort)Move.Judgment;
 sav.SetBoxSlotAtIndex(bad, 0, 14);
 sav.SetPartySlotAtIndex(sav.GetBoxSlotAtIndex(0, 1), 0);
 
+
 AppBuilder.Configure<App>()
     .UseSkia()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .UsePKHeXFonts()
     .SetupWithoutStarting();
 
+// SHOTS=fold_box,s8u_land 처럼 이름을 주면 그것만 찍어요 (개발 중 빠르게 확인용)
+var only = Environment.GetEnvironmentVariable("SHOTS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
 
-async Task Shot(string name, double w, double h, Action<MainViewModel> setup, ThemeVariant? theme = null, int tab = -1, SaveFile? useSav = null)
+async Task Pump(int n)
 {
+    for (int i = 0; i < n; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+}
+
+async Task Shot(string name, double w, double h, Func<MainViewModel, Task>? setup = null, ThemeVariant? theme = null, SaveFile? useSav = null, bool noSave = false)
+{
+    if (only is not null && !only.Contains(name) && !only.Any(o => o.EndsWith('*') && name.StartsWith(o.TrimEnd('*'))))
+        return;
     var vm = new MainViewModel();
-    while (!vm.IsReady) await Task.Delay(50);
-    vm.SetSave(useSav ?? sav, null, useSav is null ? "main (스칼렛)" : "Pokemon - Gold Version (K).sav");
+    while (!vm.IsReady) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+    if (!noSave)
+        vm.SetSave(useSav ?? sav, null, useSav is null ? "main" : "Pokemon - Gold Version (K).sav");
     var window = new Window { Width = w, Height = h, Content = new MainView(), DataContext = vm };
-    if (theme is not null) Application.Current!.RequestedThemeVariant = theme;
+    Application.Current!.RequestedThemeVariant = theme ?? ThemeVariant.Light;
     window.Show();
-    setup(vm);
-    if (tab >= 0)
-    {
-        for (int i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(40); }
-        foreach (var tc in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TabControl>())
-            tc.SelectedIndex = tab;
-    }
-    for (int i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(40); }
-    for (int i = 0; i < 300 && (vm.Gifts.IsLoading || vm.Encounters.IsSearching); i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(50); }
-    for (int i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(40); }
+    await Pump(8);
+    if (setup is not null) await setup(vm);
+    await Pump(20);
+    for (int i = 0; i < 400 && (vm.Gifts.IsLoading || vm.Encounters.IsSearching || vm.Tools.IsBusy || vm.Editor.IsBusy); i++) await Pump(1);
+    await Pump(14);
     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     var frame = window.CaptureRenderedFrame();
     frame?.Save(Path.Combine(outDir, name + ".png"));
@@ -258,7 +264,18 @@ async Task Shot(string name, double w, double h, Action<MainViewModel> setup, Th
     Application.Current!.RequestedThemeVariant = ThemeVariant.Default;
 }
 
-void Pick(MainViewModel vm, int idx) => vm.Box.TapCommand.Execute(vm.Box.Slots[idx]);
+async Task Pick(MainViewModel vm, int idx)
+{
+    await vm.Box.TapCommand.ExecuteAsync(vm.Box.Slots[idx]);
+    await Pump(3);
+}
+
+async Task Edit(MainViewModel vm, int idx, int tab)
+{
+    await Pick(vm, idx);
+    vm.Editor.Tab = tab;
+    vm.ShowEditor();
+}
 
 async Task DexTest()
 {
@@ -447,6 +464,79 @@ async Task BagTest()
     }
 }
 
+
+async Task FlowTest()
+{
+    // 새 UI 흐름 검사: 손에 들기 → 고치기 → 제자리 저장 / 바꿀 때 확인 / 놓기 / 박스 넘어 옮기기 / 지우기 / 2세대 무성
+    var fvm = new MainViewModel();
+    while (!fvm.IsReady) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+    var fsav = BlankSaveFile.Get(GameVersion.GD, "앤젤", LanguageID.Korean);
+    PKHeXRuntime.OnSaveLoaded(fsav);
+    var mons = fsav.GenerateLivingDex(fsav.Personal, new LivingDexConfig { TransferVersion = GameVersion.GD }).Take(12).ToList();
+    for (int i = 0; i < mons.Count; i++) fsav.SetBoxSlotAtIndex(mons[i], 0, i);
+    fvm.SetSave(fsav, null, "flow");
+    var box = fvm.Box; var ed = fvm.Editor;
+    int fails = 0;
+    void Check(string what, bool ok) { Console.WriteLine($"{(ok ? "OK  " : "FAIL")} {what}"); if (!ok) fails++; }
+    async Task Tap(int i) { var t = box.TapCommand.ExecuteAsync(box.Slots[i]); for (int k = 0; k < 10 && !t.IsCompleted; k++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(20); } }
+
+    await Tap(3);
+    Check("칸 누르면 손에 듦", ed.Origin == new SlotRef(false, 0, 3) && !ed.IsModified && ed.Entity.Species == mons[3].Species);
+    Check("원래 칸 표시", box.Slots[3].IsOrigin);
+    ed.Level = 50;
+    Check("고치면 '저장 전'", ed.IsModified);
+    ed.SaveBackCommand.Execute(null);
+    Check("제자리에 저장", fsav.GetBoxSlotAtIndex(0, 3).CurrentLevel == 50 && !ed.IsModified && fvm.IsDirty);
+    await Tap(4);
+    Check("안 고쳤으면 바로 바꿔 듦", ed.Origin == new SlotRef(false, 0, 4));
+    ed.Level = 42;
+    var pending = box.TapCommand.ExecuteAsync(box.Slots[5]);
+    for (int k = 0; k < 10 && !fvm.Confirm.IsOpen; k++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(20); }
+    Check("고친 채로 다른 칸 누르면 확인 창", fvm.Confirm.IsOpen && ed.Origin == new SlotRef(false, 0, 4));
+    fvm.Confirm.PickCommand.Execute("0"); // 저장하고 바꾸기
+    for (int k = 0; k < 20 && !pending.IsCompleted; k++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(20); }
+    Check("저장하고 바꾸기 → 4번 칸 Lv42 저장, 5번 칸 듦", fsav.GetBoxSlotAtIndex(0, 4).CurrentLevel == 42 && ed.Origin == new SlotRef(false, 0, 5));
+    fvm.BeginPlace();
+    Check("놓기 모드", box.PlaceMode);
+    await Tap(15);
+    Check("빈 칸에 놓기", fsav.GetBoxSlotAtIndex(0, 15).Species == mons[5].Species && ed.Origin == new SlotRef(false, 0, 15) && !box.PlaceMode);
+    // 박스 넘어 옮기기
+    await Tap(0);
+    box.ToggleMoveCommand.Execute(null);
+    box.NextBoxCommand.Execute(null);
+    await Tap(7);
+    Check("다른 박스 칸과 맞바꾸기", fsav.GetBoxSlotAtIndex(1, 7).Species == mons[0].Species && fsav.GetBoxSlotAtIndex(0, 0).Species == 0 && ed.Origin == new SlotRef(false, 1, 7));
+    // 지우기 (확인 창)
+    var del = box.DeleteSelectedCommand.ExecuteAsync(null);
+    for (int k = 0; k < 10 && !fvm.Confirm.IsOpen; k++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(20); }
+    fvm.Confirm.PickCommand.Execute("0");
+    for (int k = 0; k < 20 && !del.IsCompleted; k++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(20); }
+    Check("지우기", fsav.GetBoxSlotAtIndex(1, 7).Species == 0);
+    // 2세대 성별: 성별 있는 종에는 무성이 안 보이고, 강제로 넣어도 멈추지 않음
+    box.PrevBoxCommand.Execute(null);
+    await Tap(3);
+    Check("2세대 파이리: 무성 선택지 없음", ed.ShowMale && ed.ShowFemale && !ed.ShowGenderless && ed.CanChangeGender);
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    ed.IsGenderless = true;
+    Check($"2세대 무성 강제 → 무시 ({sw.ElapsedMilliseconds}ms)", ed.Gender != 2 && sw.ElapsedMilliseconds < 1000);
+    ed.IsFemale = true;
+    Check("2세대 암컷으로", ed.Gender == 1);
+    // 손 비우기 대신 새 포켓몬 (출처 없음) → 빈칸에 저장
+    ed.Load(mons[9]);
+    ed.SaveBackCommand.Execute(null);
+    Check("새로 만든 포켓몬 → 빈칸에 저장", ed.Origin is { Party: false } o && fsav.GetBoxSlotAtIndex(o.Box, o.Slot).Species == mons[9].Species);
+    // 피커 검색: 초성
+    var t2 = fvm.Picker.OpenAsync(new PKHeX.Mobile.Controls.PickerRequest("t", ed.SpeciesList, null, PKHeX.Mobile.Controls.PickerIcon.Species));
+    fvm.Picker.Query = "ㄹㅈㅁ";
+    Check($"초성 검색 ㄹㅈㅁ → {string.Join(",", fvm.Picker.Rows.Take(3).Select(r => r.Text))}", fvm.Picker.Rows.Any(r => r.Text == "리자몽"));
+    fvm.Picker.Query = "리ㅈ";
+    Check("섞어 검색 리ㅈ", fvm.Picker.Rows.Any(r => r.Text == "리자몽"));
+    fvm.Picker.Query = "6";
+    Check("번호 검색 6", fvm.Picker.Rows.Any(r => r.Text == "리자몽"));
+    fvm.Picker.Cancel();
+    Console.WriteLine(fails == 0 ? "FLOW ALL PASSED" : $"FLOW {fails} FAILED");
+}
+
 var done = new System.Threading.CancellationTokenSource();
 Dispatcher.UIThread.Post(async () =>
 {
@@ -456,71 +546,84 @@ Dispatcher.UIThread.Post(async () =>
         if (Environment.GetEnvironmentVariable("DEXEDIT") == "1") { await DexTest(); return; }
         if (Environment.GetEnvironmentVariable("GIFTTEST") == "1") { await GiftTest(); return; }
         if (Environment.GetEnvironmentVariable("ENCTEST") == "1") { await EncTest(); return; }
-        // 폰 (세로, 약 412x915dp)
+        if (Environment.GetEnvironmentVariable("FLOWTEST") == "1") { await FlowTest(); return; }
+
+        // 2세대 데모 세이브 (골드): 성별 버그 확인용 포함
         var gsav = BlankSaveFile.Get(GameVersion.GD, "앤젤", LanguageID.Korean);
         PKHeXRuntime.OnSaveLoaded(gsav);
         var gdex = gsav.GenerateLivingDex(gsav.Personal, new LivingDexConfig { TransferVersion = GameVersion.GD }).Take(20).ToList();
         for (int i = 0; i < gdex.Count; i++) gsav.SetBoxSlotAtIndex(gdex[i], 0, i);
         PKHeXRuntime.OnSaveLoaded(sav);
-        void BagSetup(MainViewModel vm)
+
+        Task Bag(MainViewModel vm)
         {
-            vm.Page = AppPage.Bag;
+            vm.Space = Space.Save; vm.SaveTab = 1;
             var med = vm.Bag.Pouches.First(x => x.Pouch.Type == InventoryType.Medicine);
             vm.Bag.Selected = med;
             med.GiveAllCommand.Execute(null);
+            return Task.CompletedTask;
         }
-        if (Environment.GetEnvironmentVariable("FOLD") == "1")
+        async Task Enc(MainViewModel vm)
         {
-            // 갤럭시 Z 폴드2 접힘 화면 (약 320dp 폭)
-            double fw = 320, fh = 860;
-            await Shot("fold_box", fw, fh, vm => Pick(vm, 1), useSav: gsav);
-            await Shot("fold_editor", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, useSav: gsav);
-            await Shot("fold_stats", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, useSav: gsav, tab: 1);
-            await Shot("fold_moves", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, useSav: gsav, tab: 2);
-            await Shot("fold_trainer", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, tab: 3);
-            await Shot("fold_stats9", fw, fh, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, tab: 1);
-            await Shot("fold_bag", fw, fh, vm => { vm.Page = AppPage.Bag; vm.Bag.Selected!.GiveAllCommand.Execute(null); }, useSav: gsav);
-            await Shot("fold_dex", fw, fh, vm => { vm.Page = AppPage.Bag; vm.IsDexSub = true; }, useSav: gsav);
-            await Shot("fold_tools", fw, fh, vm => vm.Page = AppPage.Tools);
-            await Shot("fold_live", fw, fh, vm => vm.Page = AppPage.LiveHex);
-            return;
+            vm.Space = Space.Create; vm.CreateTab = 1;
+            vm.Encounters.Species = vm.Encounters.SpeciesList.First(x => x.Value == 280);
+            await vm.Encounters.SearchCommand.ExecuteAsync(null);
         }
-        async Task EncShot(string n, double w, double h)
-        {
-            await Shot(n, w, h, vm =>
-            {
-                vm.Page = AppPage.Tools; vm.ToolsSub = 2;
-                vm.Encounters.Species = vm.Encounters.SpeciesList.First(x => x.Value == 280);
-                _ = vm.Encounters.SearchCommand.ExecuteAsync(null);
-            });
-        }
-        await EncShot("phone_enc", 412, 915);
-        await EncShot("s8u_enc", 924, 1480);
-        await Shot("phone_gift", 412, 915, vm => { vm.Page = AppPage.Tools; vm.ToolsSub = 1; });
-        await Shot("s8u_gift", 924, 1480, vm => { vm.Page = AppPage.Tools; vm.ToolsSub = 1; vm.Gifts.ShowFilters = true; });
-        await Shot("phone_dex", 412, 915, vm => { vm.Page = AppPage.Bag; vm.IsDexSub = true; vm.Dex.Rows[3].Caught = true; vm.Dex.Rows[6].Seen = true; });
-        await Shot("s8u_dex", 924, 1480, vm => { vm.Page = AppPage.Bag; vm.IsDexSub = true; vm.Dex.SeenAllCommand.Execute(null); vm.Dex.Rows[0].Caught = true; });
-        await Shot("phone_bag", 412, 915, BagSetup);
-        await Shot("s8u_bag", 924, 1480, BagSetup);
-        await Shot("s8u_gen2", 924, 1480, vm => { Pick(vm, 3); vm.Page = AppPage.Editor; }, useSav: gsav);
-        await Shot("s8u_port", 924, 1480, vm => { Pick(vm, 0); vm.Page = AppPage.LiveHex; });
+
+        // ── 갤럭시 Z 폴드2 접힘 화면 (약 320 x 860dp)
+        const double fw = 320, fh = 860;
+        await Shot("fold_empty", fw, fh, noSave: true);
+        await Shot("fold_box", fw, fh, vm => Pick(vm, 1));
+        await Shot("fold_box_gen2", fw, fh, vm => Pick(vm, 3), useSav: gsav);
+        await Shot("fold_main", fw, fh, vm => Edit(vm, 1, 0));
+        await Shot("fold_stats", fw, fh, vm => Edit(vm, 1, 1));
+        await Shot("fold_moves", fw, fh, vm => Edit(vm, 1, 2));
+        await Shot("fold_origin", fw, fh, vm => Edit(vm, 1, 3));
+        await Shot("fold_extra", fw, fh, vm => Edit(vm, 1, 4));
+        await Shot("fold_check_bad", fw, fh, vm => Edit(vm, 14, 5));
+        await Shot("fold_gen2_main", fw, fh, vm => Edit(vm, 3, 0), useSav: gsav);
+        await Shot("fold_gen2_stats", fw, fh, vm => Edit(vm, 3, 1), useSav: gsav);
+        await Shot("fold_picker", fw, fh, async vm => { await Edit(vm, 1, 0); _ = Avalonia.Controls.PickerHelper.Open(vm); });
+        await Shot("fold_place", fw, fh, async vm => { await Pick(vm, 2); vm.BeginPlace(); await Pick(vm, 20); });
+        await Shot("fold_confirm", fw, fh, async vm => { await Pick(vm, 2); vm.Editor.Level = 77; await Pump(2); _ = vm.Box.TapCommand.ExecuteAsync(vm.Box.Slots[3]); });
+        await Shot("fold_create", fw, fh, vm => { vm.Space = Space.Create; vm.Tools.ShowdownText = "Garchomp @ Choice Scarf\nAbility: Rough Skin\nJolly Nature\n- Earthquake"; return Task.CompletedTask; });
+        await Shot("fold_enc", fw, fh, Enc);
+        await Shot("fold_gift", fw, fh, vm => { vm.Space = Space.Create; vm.CreateTab = 2; return Task.CompletedTask; });
+        await Shot("fold_save", fw, fh, vm => { vm.Space = Space.Save; vm.MarkDirty(); return Task.CompletedTask; });
+        await Shot("fold_bag", fw, fh, Bag);
+        await Shot("fold_dex", fw, fh, vm => { vm.Space = Space.Save; vm.SaveTab = 2; vm.Dex.Rows[3].Caught = true; return Task.CompletedTask; });
+        await Shot("fold_live", fw, fh, vm => { vm.Space = Space.Live; return Task.CompletedTask; });
+        await Shot("fold_settings", fw, fh, vm => { vm.Space = Space.Settings; return Task.CompletedTask; });
+        await Shot("fold_tools", fw, fh, async vm => { await Pick(vm, 1); vm.Box.ShowToolsCommand.Execute(null); });
+        await Shot("fold_dark_box", fw, fh, vm => Pick(vm, 4), ThemeVariant.Dark);
+        await Shot("fold_dark_main", fw, fh, vm => Edit(vm, 4, 0), ThemeVariant.Dark);
+        await Shot("fold_dark_check", fw, fh, vm => Edit(vm, 14, 5), ThemeVariant.Dark);
+
+        // ── 갤럭시 탭 S8 Ultra (가로 1480 x 924dp / 세로 924 x 1480dp)
         await Shot("s8u_land", 1480, 924, vm => Pick(vm, 1));
-        await Shot("s8u_port_dark", 924, 1480, vm => Pick(vm, 2), ThemeVariant.Dark);
-        await Shot("phone_box", 412, 915, vm => Pick(vm, 1));
-        await Shot("phone_editor", 412, 915, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; });
-        await Shot("phone_editor_bad", 412, 915, vm => { Pick(vm, 14); vm.Page = AppPage.Editor; });
-        await Shot("phone_live", 412, 915, vm => vm.Page = AppPage.LiveHex);
-        await Shot("phone_extra", 412, 915, vm => { Pick(vm, 1); vm.Page = AppPage.Editor; }, tab: 4);
-        await Shot("phone_tools", 412, 915, vm => vm.Page = AppPage.Tools);
-        await Shot("tablet_tools", 1280, 1000, vm => vm.Page = AppPage.Tools);
-        await Shot("phone_box_dark", 412, 915, vm => Pick(vm, 4), ThemeVariant.Dark);
-        // 태블릿 (가로, 1280x800dp) / 세로
-        await Shot("tablet_land", 1280, 800, vm => Pick(vm, 2));
-        await Shot("tablet_port", 800, 1280, vm => Pick(vm, 4));
-        await Shot("tablet_dark_live", 1280, 800, vm => { Pick(vm, 1); vm.Page = AppPage.LiveHex; }, ThemeVariant.Dark);
+        await Shot("s8u_land_stats", 1480, 924, async vm => { await Pick(vm, 4); vm.Editor.Tab = 1; });
+        await Shot("s8u_land_enc", 1480, 924, Enc);
+        await Shot("s8u_land_bag", 1480, 924, Bag);
+        await Shot("s8u_land_picker", 1480, 924, async vm => { await Pick(vm, 1); _ = Avalonia.Controls.PickerHelper.Open(vm); });
+        await Shot("s8u_land_dark", 1480, 924, async vm => { await Pick(vm, 5); vm.Editor.Tab = 2; }, ThemeVariant.Dark);
+        await Shot("s8u_land_gen2", 1480, 924, async vm => { await Pick(vm, 3); vm.Editor.Tab = 1; }, useSav: gsav);
+        await Shot("s8u_port", 924, 1480, vm => Pick(vm, 1));
+        await Shot("s8u_port_live", 924, 1480, async vm => { await Pick(vm, 2); vm.Space = Space.Live; });
+        await Shot("s8u_port_dex", 924, 1480, vm => { vm.Space = Space.Save; vm.SaveTab = 2; vm.Dex.SeenAllCommand.Execute(null); return Task.CompletedTask; });
+        await Shot("s8u_port_dark", 924, 1480, async vm => { await Pick(vm, 14); vm.Editor.Tab = 5; }, ThemeVariant.Dark);
         Console.WriteLine("done");
     }
     catch (Exception ex) { Console.WriteLine(ex); }
     finally { done.Cancel(); }
 });
 Dispatcher.UIThread.MainLoop(done.Token);
+
+namespace Avalonia.Controls
+{
+    /// <summary>미리보기에서 종류 고르기 시트를 여는 도우미</summary>
+    internal static class PickerHelper
+    {
+        public static System.Threading.Tasks.Task Open(MainViewModel vm) =>
+            vm.Picker.OpenAsync(new PKHeX.Mobile.Controls.PickerRequest("포켓몬 고르기", vm.Editor.SpeciesList, vm.Editor.Species, PKHeX.Mobile.Controls.PickerIcon.Species));
+    }
+}

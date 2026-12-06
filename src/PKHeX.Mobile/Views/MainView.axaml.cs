@@ -1,246 +1,191 @@
 using System;
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Platform;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Styling;
 using PKHeX.Mobile.ViewModels;
 
 namespace PKHeX.Mobile.Views;
 
+/// <summary>
+/// 셸: 화면 크기에 따라 배치(폰 / 가로 2단 / 세로 2단)를 바꾸고, 상태 표시줄·내비게이션 바 영역(안전 영역)을 직접 비워요.
+/// 안드로이드 뒤로 가기는 시트 → 모드 → 편집기 → 박스 순으로 닫아요.
+/// </summary>
 public partial class MainView : UserControl
 {
-    /// <summary>이 폭 이상이면 태블릿(2단) 레이아웃</summary>
-    public const double WideBreakpoint = 700;
-
-    private MainViewModel? _vm;
+    private Thickness _safe;
+    private TopLevel? _top;
 
     public MainView()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => ApplyLayout();
+        ActualThemeVariantChanged += (_, _) => UpdateSystemBars();
     }
 
-    private TopLevel? _top;
-    private IInsetsManager? _insets;
+    private MainViewModel? Vm => DataContext as MainViewModel;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (Vm is { } vm)
+        {
+            vm.ApplyTheme();
+            vm.PropertyChanged += (_, a) =>
+            {
+                if (a.PropertyName is nameof(MainViewModel.IsEditorOpen) or nameof(MainViewModel.Layout))
+                    ApplyInsets();
+            };
+        }
+        ApplyLayout();
+    }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         _top = TopLevel.GetTopLevel(this);
-        if (_vm is not null)
-            _vm.Files.Top = _top;
         if (_top is null)
             return;
-
-        // 안드로이드 뒤로 가기: 열린 시트 닫기 → 박스 화면으로 → 그 다음에만 앱 종료
+        if (Vm is { } vm)
+            vm.Files.Top = _top;
         _top.BackRequested += OnBackRequested;
-
-        // 안드로이드 15+ edge-to-edge: 상태바/내비게이션바 영역만큼 여백
-        _insets = _top.InsetsManager;
-        if (_insets is not null)
+        if (_top.InsetsManager is { } im)
         {
-            _insets.DisplayEdgeToEdgePreference = true;
-            _insets.SystemBarColor = Color.Parse("#3A2E9C");
-            _insets.SafeAreaChanged += (_, _) => ApplyInsets();
-            ApplyInsets();
+            im.DisplayEdgeToEdgePreference = true;
+            _safe = im.SafeAreaPadding;
+            im.SafeAreaChanged += (_, a) =>
+            {
+                _safe = a.SafeAreaPadding;
+                ApplyInsets();
+            };
         }
-
-        // 키보드: edge-to-edge 에선 adjustResize 가 안 먹어서, 키보드 높이만큼 내용을 줄이고
-        // 입력 중인 칸이 키보드 위로 보이게 스크롤 (예: 폴드 접힘 화면에서 4번째 기술 칸)
-        _pane = _top.InputPane;
-        if (_pane is not null)
-            _pane.StateChanged += (_, e) => ApplyKeyboard(e.NewState == InputPaneState.Open ? e.EndRect.Height : 0);
-    }
-
-    private IInputPane? _pane;
-    private double _keyboard;
-
-    private void ApplyKeyboard(double height)
-    {
-        _keyboard = height;
-        ApplyInsets();
-        if (height <= 0) return;
-        Avalonia.Threading.DispatcherTimer.RunOnce(BringFocusedIntoView, TimeSpan.FromMilliseconds(120));
-        Avalonia.Threading.DispatcherTimer.RunOnce(BringFocusedIntoView, TimeSpan.FromMilliseconds(400));
-    }
-
-    private void BringFocusedIntoView()
-    {
-        if (_top?.FocusManager?.GetFocusedElement() is Control c)
-            c.BringIntoView(new Rect(-8, -24, c.Bounds.Width + 16, c.Bounds.Height + 48));
+        UpdateSystemBars();
+        ApplyLayout();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        base.OnDetachedFromVisualTree(e);
         if (_top is not null)
             _top.BackRequested -= OnBackRequested;
-    }
-
-    private void ApplyInsets()
-    {
-        var t = _insets?.SafeAreaPadding ?? default;
-        HeaderBar.Padding = new Thickness(18 + t.Left, 12 + t.Top, 8 + t.Right, 14);
-        BottomNav.Padding = new Thickness(t.Left, 0, t.Right, t.Bottom);
-        // 키보드가 열려 있으면 아래 탭바를 숨기고, 내용 영역 아래를 키보드 높이만큼 비워요.
-        var kb = _keyboard > 0;
-        BottomNav.IsVisible = !kb && _vm?.IsWide != true;
-        ContentGrid.Margin = new Thickness(t.Left, 0, t.Right, kb ? _keyboard : _vm?.IsWide == true ? t.Bottom : 0);
+        base.OnDetachedFromVisualTree(e);
     }
 
     private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (_vm is null)
-            return;
-        if (_vm.IsNewSaveMenuOpen || _vm.IsBackgroundMenuOpen)
-        {
-            _vm.IsNewSaveMenuOpen = false;
-            _vm.IsBackgroundMenuOpen = false;
+        if (Vm?.GoBack() == true)
             e.Handled = true;
-        }
-        else if (!_vm.IsWide && _vm.Page != AppPage.Box)
-        {
-            _vm.Page = AppPage.Box;
-            e.Handled = true;
-        }
     }
 
-    protected override void OnDataContextChanged(System.EventArgs e)
+    /// <summary>상태 표시줄 색: 바탕색과 같게 (밝은 테마면 어두운 아이콘)</summary>
+    private void UpdateSystemBars()
     {
-        base.OnDataContextChanged(e);
-        if (_vm is not null)
-            _vm.PropertyChanged -= OnVmChanged;
-        _vm = DataContext as MainViewModel;
-        if (_vm is null)
+        if (_top is null)
             return;
-        _vm.PropertyChanged += OnVmChanged;
-        _vm.Files.Top = TopLevel.GetTopLevel(this);
-        UpdateLayoutMode();
+        var key = "BgColor";
+        if (this.TryFindResource(key, ActualThemeVariant, out var v) && v is Color c)
+            TopLevel.SetSystemBarColor(this, new SolidColorBrush(c));
     }
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    private void ApplyLayout()
     {
-        base.OnPropertyChanged(change);
-        if (change.Property == BoundsProperty && _vm is not null)
-        {
-            var wide = Bounds.Width >= WideBreakpoint;
-            // 폴드 접힘 화면처럼 좁은 폰: 글자·칸 배치를 촘촘하게
-            Classes.Set("compact", !wide && Bounds.Width > 0 && Bounds.Width < 380);
-            if (_vm.IsWide != wide)
-                _vm.IsWide = wide;
-            else if (wide)
-                UpdateLayoutMode(); // 회전/창 크기 변경 시 왼쪽 폭 재계산
-        }
-    }
-
-    private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(MainViewModel.Page) or nameof(MainViewModel.IsWide) or nameof(MainViewModel.IsDexSub) or nameof(MainViewModel.ToolsSub))
-            UpdateLayoutMode();
-        else if (e.PropertyName is nameof(MainViewModel.BackgroundMode))
-            UpdateBackground();
-        else if (e.PropertyName is nameof(MainViewModel.CustomBackgroundVersion))
-        {
-            _customBg = null;
-            UpdateBackground();
-        }
-    }
-
-    private void UpdateLayoutMode()
-    {
-        if (_vm is null)
+        var size = Bounds.Size;
+        if (size.Width <= 0 || Vm is not { } vm)
             return;
-        var cols = ContentGrid.ColumnDefinitions;
-        var page = _vm.Page;
-        if (_vm.IsWide)
+
+        var mode = size.Width >= 1000 && size.Height >= 600 ? LayoutMode.Columns
+            : size.Width >= 700 && size.Height >= 900 ? LayoutMode.Rows
+            : LayoutMode.Phone;
+        vm.Layout = mode;
+
+        var cols = Frame.ColumnDefinitions;
+        var rows = Frame.RowDefinitions;
+        switch (mode)
         {
-            cols[0].Width = new GridLength(Bounds.Width >= 1200 ? 520 : System.Math.Max(340, Bounds.Width * 0.42));
-            cols[1].Width = GridLength.Star;
-            BoxPane.IsVisible = true;
-            RightPane.IsVisible = true;
-            BoxPane.Margin = new Thickness(12, 12, 6, 12);
-            RightPane.Margin = new Thickness(6, 12, 12, 12);
-            if (page == AppPage.Box)
-                page = AppPage.Editor;
-        }
-        else
-        {
-            bool box = page == AppPage.Box;
-            cols[0].Width = box ? GridLength.Star : new GridLength(0);
-            cols[1].Width = box ? new GridLength(0) : GridLength.Star;
-            BoxPane.IsVisible = box;
-            RightPane.IsVisible = !box;
-            BoxPane.Margin = new Thickness(12);
-            RightPane.Margin = new Thickness(12);
+            case LayoutMode.Columns:
+            {
+                double editorW = Math.Clamp(size.Width * 0.44, 460, 680);
+                cols[0].Width = GridLength.Auto;
+                cols[1].Width = new GridLength(1, GridUnitType.Star);
+                cols[2].Width = new GridLength(editorW);
+                rows[0].Height = GridLength.Auto;
+                rows[1].Height = new GridLength(1, GridUnitType.Star);
+                rows[2].Height = new GridLength(0);
+                Place(AppBar, 0, 1, 1, 1);
+                Place(SpaceHost, 1, 1, 2, 1);
+                Place(EditorHost, 0, 2, 3, 1);
+                EditorHost.BorderThickness = new Thickness(1, 0, 0, 0);
+                break;
+            }
+            case LayoutMode.Rows:
+            {
+                cols[0].Width = GridLength.Auto;
+                cols[1].Width = new GridLength(1, GridUnitType.Star);
+                cols[2].Width = new GridLength(0);
+                rows[0].Height = GridLength.Auto;
+                rows[1].Height = new GridLength(5, GridUnitType.Star);
+                rows[2].Height = new GridLength(6, GridUnitType.Star);
+                Place(AppBar, 0, 1, 1, 1);
+                Place(SpaceHost, 1, 1, 1, 1);
+                Place(EditorHost, 2, 1, 1, 1);
+                EditorHost.BorderThickness = new Thickness(0, 1, 0, 0);
+                break;
+            }
+            default:
+            {
+                cols[0].Width = GridLength.Auto;
+                cols[1].Width = new GridLength(1, GridUnitType.Star);
+                cols[2].Width = GridLength.Auto;
+                rows[0].Height = GridLength.Auto;
+                rows[1].Height = new GridLength(1, GridUnitType.Star);
+                rows[2].Height = GridLength.Auto;
+                Place(AppBar, 0, 0, 1, 3);
+                Place(SpaceHost, 1, 0, 1, 3);
+                Place(EditorHost, 0, 0, 3, 3);
+                EditorHost.BorderThickness = new Thickness(0);
+                break;
+            }
         }
         ApplyInsets();
-        EditorPane.IsVisible = page == AppPage.Editor;
-        LivePane.IsVisible = page == AppPage.LiveHex;
-        ToolsPane.IsVisible = page == AppPage.Tools && _vm.ToolsSub == 0;
-        GiftPane.IsVisible = page == AppPage.Tools && _vm.ToolsSub == 1;
-        EncPane.IsVisible = page == AppPage.Tools && _vm.ToolsSub == 2;
-        BagPane.IsVisible = page == AppPage.Bag && !_vm.IsDexSub;
-        DexPane.IsVisible = page == AppPage.Bag && _vm.IsDexSub;
     }
 
-    private void OnBgScrimPressed(object? sender, PointerPressedEventArgs e)
+    private static void Place(Control c, int row, int col, int rowSpan, int colSpan)
     {
-        if (_vm is not null)
-            _vm.IsBackgroundMenuOpen = false;
+        Grid.SetRow(c, row);
+        Grid.SetColumn(c, col);
+        Grid.SetRowSpan(c, rowSpan);
+        Grid.SetColumnSpan(c, colSpan);
     }
 
-    // ───────── 배경 이미지 ─────────
-    private Avalonia.Media.Imaging.Bitmap? _customBg;
-
-    protected override void OnLoaded(RoutedEventArgs e)
+    /// <summary>상태 표시줄·내비게이션 바·카메라 구멍 자리를 비워요. 바탕색은 그 아래까지 깔려요(가장자리까지 그리기).</summary>
+    private void ApplyInsets()
     {
-        base.OnLoaded(e);
-        ActualThemeVariantChanged += (_, _) => UpdateBackground();
-        UpdateBackground();
-    }
-
-    private void UpdateBackground()
-    {
-        if (_vm is null)
+        if (Vm is not { } vm)
             return;
-        switch (_vm.BackgroundMode)
+        var s = _safe;
+        Frame.Margin = new Thickness(0);
+        Rail.Padding = new Thickness(s.Left, s.Top, 0, s.Bottom);
+        AppBar.Padding = new Thickness(vm.IsPhone ? s.Left : 0, s.Top, s.Right, 0);
+        Dock.Padding = new Thickness(s.Left, 0, s.Right, s.Bottom);
+        switch (vm.Layout)
         {
-            case 1:
-                var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
-                var uri = new System.Uri($"avares://PKHeX.Mobile/Assets/Backgrounds/petal_{(dark ? "dark" : "light")}.jpg");
-                using (var st = Avalonia.Platform.AssetLoader.Open(uri))
-                    BgImage.Source = new Avalonia.Media.Imaging.Bitmap(st);
-                BgImage.IsVisible = true;
+            case LayoutMode.Columns:
+                SpaceHost.Margin = new Thickness(0, 0, 0, s.Bottom);
+                EditorHost.Padding = new Thickness(0, s.Top, s.Right, s.Bottom);
                 break;
-            case 2:
-                try
-                {
-                    if (_customBg is null && System.IO.File.Exists(Services.AppSettings.CustomBackgroundPath))
-                    {
-                        using var fs = System.IO.File.OpenRead(Services.AppSettings.CustomBackgroundPath);
-                        // 큰 사진도 메모리 걱정 없도록 폭 1600 으로 줄여서 읽음
-                        _customBg = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(fs, 1600);
-                    }
-                    BgImage.Source = _customBg;
-                    BgImage.IsVisible = _customBg is not null;
-                }
-                catch (System.Exception)
-                {
-                    BgImage.IsVisible = false;
-                }
+            case LayoutMode.Rows:
+                SpaceHost.Margin = new Thickness(0);
+                EditorHost.Padding = new Thickness(0, 0, s.Right, s.Bottom);
                 break;
             default:
-                BgImage.Source = null;
-                BgImage.IsVisible = false;
+                SpaceHost.Margin = new Thickness(s.Left, 0, s.Right, 0);
+                EditorHost.Padding = new Thickness(s.Left, s.Top, s.Right, s.Bottom);
                 break;
         }
-    }
-
-    private void OnScrimPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (_vm is not null)
-            _vm.IsNewSaveMenuOpen = false;
+        BusyStrip.Margin = new Thickness(0, s.Top, 0, 0);
+        double dockH = vm.ShowDock ? 62 + 12 : 12;
+        double editorBar = vm.IsPhone && vm.IsEditorOpen ? 74 : 0;
+        ToastHost.Margin = new Thickness(16, 0, 16, s.Bottom + Math.Max(dockH, editorBar) + 12);
+        OverlayHost.SafeArea = s;
     }
 }

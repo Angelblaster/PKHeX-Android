@@ -21,6 +21,37 @@ public sealed partial class LiveHexViewModel : ViewModelBase
         _ip = main.Settings.LiveHexIP;
         _port = main.Settings.LiveHexPort;
         _autoReadBox = main.Settings.LiveHexAutoReadBox;
+        _autoSend = main.Settings.LiveHexAutoSend;
+    }
+
+    /// <summary>접속 중 칸을 바꾸면(저장·놓기·지우기·옮기기) 게임에도 바로 보내기</summary>
+    [ObservableProperty] private bool _autoSend;
+
+    partial void OnAutoSendChanged(bool value)
+    {
+        _main.Settings.LiveHexAutoSend = value;
+        _main.Settings.Save();
+    }
+
+    public bool WillAutoSend(SlotRef r) => IsConnected && AutoSend && !r.Party;
+
+    /// <summary>박스 칸을 세이브에 쓴 뒤 호출: 자동 보내기가 켜져 있으면 그 칸을 게임에도 써요.</summary>
+    public void OnSlotWritten(SlotRef r)
+    {
+        if (!WillAutoSend(r) || _main.Sav is not { } sav)
+            return;
+        PKM pk;
+        try { pk = sav.GetBoxSlotAtIndex(r.Box, r.Slot); }
+        catch (Exception) { return; }
+        _ = Run("게임에 보내는 중…", () => _service.WriteSlot(sav, pk, r.Box, r.Slot));
+    }
+
+    /// <summary>박스 전체를 바꾼 뒤(일괄 적법화 등) 자동 보내기</summary>
+    public void OnBoxWritten(int box)
+    {
+        if (!IsConnected || !AutoSend || _main.Sav is not { } sav)
+            return;
+        _ = Run("박스 보내는 중…", () => _service.WriteBox(sav, box));
     }
 
     [ObservableProperty] private string _ip;
@@ -28,13 +59,14 @@ public sealed partial class LiveHexViewModel : ViewModelBase
     [ObservableProperty] private bool _autoReadBox;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDisconnected), nameof(StatusColor))]
+    [NotifyPropertyChangedFor(nameof(IsDisconnected), nameof(StatusColor), nameof(ConnectionLabel))]
     private bool _isConnected;
     [ObservableProperty] private string _status = "연결 안 됨";
     [ObservableProperty] private int _boxIndex;
     [ObservableProperty] private int _slotIndex;
 
     public bool IsDisconnected => !IsConnected;
+    public string ConnectionLabel => IsConnected ? "접속됨" : "연결 안 됨";
 
     // 이번 연결에서 실제로 읽어 온 블록만 다시 쓸 수 있게 (빈 세이브 데이터가 게임을 덮어쓰지 않도록)
     [ObservableProperty] private bool _itemsLoaded;
@@ -122,17 +154,31 @@ public sealed partial class LiveHexViewModel : ViewModelBase
         OnPropertyChanged(nameof(SlotNumbers));
     }
 
+    private System.Threading.CancellationTokenSource? _boxReadCts;
+
     public void OnBoxChanged(int box)
     {
         BoxIndex = box;
-        if (IsConnected && AutoReadBox && !IsBusy)
-            _ = ReadBoxAsync();
+        if (!IsConnected || !AutoReadBox)
+            return;
+        // 박스를 빠르게 넘길 때는 멈춘 박스만 읽어요
+        _boxReadCts?.Cancel();
+        var cts = _boxReadCts = new System.Threading.CancellationTokenSource();
+        _ = Task.Delay(280, cts.Token).ContinueWith(t =>
+        {
+            if (!t.IsCanceled && BoxIndex == box)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = ReadBoxAsync());
+        }, TaskScheduler.Default);
     }
+
+    // 소켓은 한 번에 하나씩: 자동 보내기와 박스 읽기가 겹치지 않게 차례로
+    private readonly System.Threading.SemaphoreSlim _gate = new(1, 1);
 
     private async Task<bool> Run(string busy, Action action, string? done = null)
     {
+        await _gate.WaitAsync();
         IsBusy = true;
-        var prev = Status;
+        var prev = IsConnected ? $"{_service.GameName} ({_service.GameVersion})" : Status;
         Status = busy;
         try
         {
@@ -154,6 +200,7 @@ public sealed partial class LiveHexViewModel : ViewModelBase
         finally
         {
             IsBusy = false;
+            _gate.Release();
         }
     }
 
@@ -203,8 +250,8 @@ public sealed partial class LiveHexViewModel : ViewModelBase
             }
             else
             {
-                _main.Editor.Load(pk);
-                _main.Toast($"{box + 1}번 박스 {slot + 1}번째를 불러왔어요.");
+                _main.Editor.Load(pk, new SlotRef(false, box, slot));
+                _main.Toast($"{box + 1}번 박스 {slot + 1}번째를 손에 들었어요.");
             }
         }
     }
@@ -219,7 +266,9 @@ public sealed partial class LiveHexViewModel : ViewModelBase
         {
             // 로컬 세이브에도 반영해서 박스 화면과 맞춰 둠
             sav.SetBoxSlotAtIndex(pk, box, slot);
+            _main.MarkDirty();
             _main.Box.Refresh();
+            _main.Editor.MarkSaved(new SlotRef(false, box, slot));
             _main.Toast($"{box + 1}번 박스 {slot + 1}번째에 보냈어요.");
         }
     }

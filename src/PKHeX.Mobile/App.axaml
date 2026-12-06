@@ -1,63 +1,18 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="using:PKHeX.Mobile.Controls"
              x:Class="PKHeX.Mobile.App"
              RequestedThemeVariant="Default">
-
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://PKHeX.Mobile/Theme/Icons.axaml" />
+        <ResourceInclude Source="avares://PKHeX.Mobile/Theme/Tokens.axaml" />
+        <ResourceInclude Source="avares://PKHeX.Mobile/Theme/Glyphs.axaml" />
+        <ResourceInclude Source="avares://PKHeX.Mobile/Theme/Controls.axaml" />
       </ResourceDictionary.MergedDictionaries>
-
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="AppBackground" Color="#F4F2FB" />
-          <SolidColorBrush x:Key="CardBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="CardBorder" Color="#E7E3F5" />
-          <SolidColorBrush x:Key="SlotBackground" Color="#F1EEFB" />
-          <SolidColorBrush x:Key="SlotEmpty" Color="#F8F7FC" />
-          <SolidColorBrush x:Key="TextPrimary" Color="#1D1B2C" />
-          <SolidColorBrush x:Key="TextSecondary" Color="#6E6A85" />
-          <SolidColorBrush x:Key="NavBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ChipBackground" Color="#EDEAFB" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="AppBackground" Color="#121119" />
-          <SolidColorBrush x:Key="CardBackground" Color="#1D1B29" />
-          <SolidColorBrush x:Key="CardBorder" Color="#2C2940" />
-          <SolidColorBrush x:Key="SlotBackground" Color="#272439" />
-          <SolidColorBrush x:Key="SlotEmpty" Color="#1A1825" />
-          <SolidColorBrush x:Key="TextPrimary" Color="#F1EFFA" />
-          <SolidColorBrush x:Key="TextSecondary" Color="#A29DBD" />
-          <SolidColorBrush x:Key="NavBackground" Color="#1A1825" />
-          <SolidColorBrush x:Key="ChipBackground" Color="#2C2847" />
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
-
-      <c:NumberTextConverter x:Key="Num" />
-      <Color x:Key="BrandColor">#6C5CE7</Color>
-      <SolidColorBrush x:Key="Brand" Color="#6C5CE7" />
-      <SolidColorBrush x:Key="BrandDeep" Color="#4A3CB8" />
-      <SolidColorBrush x:Key="Good" Color="#22A867" />
-      <SolidColorBrush x:Key="Bad" Color="#E5484D" />
-      <SolidColorBrush x:Key="StatUp" Color="#E5484D" />
-      <SolidColorBrush x:Key="StatDown" Color="#3B82F6" />
-      <LinearGradientBrush x:Key="HeaderGradient" StartPoint="0%,0%" EndPoint="100%,100%">
-        <GradientStop Offset="0" Color="#3A2E9C" />
-        <GradientStop Offset="0.55" Color="#5B4BD6" />
-        <GradientStop Offset="1" Color="#8E5CE7" />
-      </LinearGradientBrush>
     </ResourceDictionary>
   </Application.Resources>
-
   <Application.Styles>
-    <Fluent2Theme>
-      <Fluent2Theme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#6C5CE7" />
-        <ColorPaletteResources x:Key="Dark" Accent="#8F82FF" />
-      </Fluent2Theme.Palettes>
-    </Fluent2Theme>
-    <StyleInclude Source="avares://PKHeX.Mobile/Theme/Styles.axaml" />
+    <Fluent2Theme />
+    <StyleInclude Source="avares://PKHeX.Mobile/Theme/Look.axaml" />
   </Application.Styles>
 </Application>

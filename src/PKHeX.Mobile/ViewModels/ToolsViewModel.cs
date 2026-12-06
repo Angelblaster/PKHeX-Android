@@ -50,11 +50,12 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
         {
             if (sets.Count == 1)
             {
-                Progress = "생성 중…";
+                if (!await main.Box.ConfirmDiscardHand()) return;
+                Progress = "만드는 중…";
                 var res = await Task.Run(() => sav.GetLegalFromSet(sets[0]));
                 main.Editor.Load(res.Created);
                 main.ShowEditor();
-                main.Toast(Describe(res.Status));
+                main.Toast(Describe(res.Status), res.Status is not LegalizationResult.Regenerated);
                 return;
             }
 
@@ -67,7 +68,7 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
                     slot++;
                 if (slot >= sav.BoxSlotCount)
                     break;
-                Progress = $"{placed + failed + 1} / {sets.Count} 생성 중…";
+                Progress = $"{placed + failed + 1} / {sets.Count} 만드는 중…";
                 var res = await Task.Run(() => sav.GetLegalFromSet(set));
                 if (res.Status is LegalizationResult.Regenerated)
                 {
@@ -81,7 +82,8 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
             }
             main.MarkDirty();
             main.Box.Refresh();
-            main.Toast(failed == 0 ? $"{placed}마리를 박스에 넣었어요." : $"{placed}마리 성공, {failed}마리 실패");
+            main.Live.OnBoxWritten(box);
+            main.Toast(failed == 0 ? $"{placed}마리를 {box + 1}번 박스 빈 칸에 넣었어요." : $"{placed}마리 넣음 · {failed}마리는 적법한 조합을 못 찾았어요", failed > 0);
         }
         catch (Exception ex)
         {
@@ -114,6 +116,7 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
             var count = await Task.Run(() => sav.LegalizeBox(box));
             main.MarkDirty();
             main.Box.Refresh();
+            if (count > 0) main.Live.OnBoxWritten(box);
             main.Toast(count > 0 ? $"{count}마리를 적법화했어요." : "적법화가 필요한 포켓몬이 없어요.");
         }
         catch (MissingMethodException)
@@ -207,6 +210,7 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
         OnPropertyChanged(nameof(TrainerTID));
         OnPropertyChanged(nameof(TrainerSID));
         OnPropertyChanged(nameof(TrainerFemale));
+        OnPropertyChanged(nameof(TrainerMale));
         OnPropertyChanged(nameof(Money));
         OnPropertyChanged(nameof(HasMoney));
         OnPropertyChanged(nameof(PlayTime));
@@ -233,10 +237,16 @@ public sealed partial class ToolsViewModel(MainViewModel main) : ViewModelBase
         set { if (main.Sav is { } s) { s.DisplaySID = value; main.MarkDirty(); } }
     }
 
+    public bool TrainerMale
+    {
+        get => !TrainerFemale;
+        set { if (value) TrainerFemale = false; }
+    }
+
     public bool TrainerFemale
     {
         get => main.Sav?.Gender == 1;
-        set { if (main.Sav is { } s) { s.Gender = (byte)(value ? 1 : 0); main.MarkDirty(); } }
+        set { if (main.Sav is { } s) { s.Gender = (byte)(value ? 1 : 0); main.MarkDirty(); OnPropertyChanged(nameof(TrainerMale)); OnPropertyChanged(); } }
     }
 
     // 빈 세이브 등 일부 세이브는 소지금 블록이 없어 예외가 나므로 감쌈

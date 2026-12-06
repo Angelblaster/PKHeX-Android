@@ -1,0 +1,172 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.Overlays"
+             x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <!-- 시트: 폰은 아래에서 올라오는 판, 태블릿은 가운데 창 -->
+    <Style Selector="Border.sheet">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="BoxShadow" Value="0 -6 28 0 #33000000" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="24,24,0,0" />
+    </Style>
+    <Style Selector="Border.sheet.wide">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Width" Value="520" />
+      <Setter Property="CornerRadius" Value="24" />
+      <Setter Property="BoxShadow" Value="0 12 40 0 #40000000" />
+    </Style>
+    <Style Selector="Border.dialog">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="CornerRadius" Value="24" />
+      <Setter Property="Padding" Value="22,22,22,16" />
+      <Setter Property="BoxShadow" Value="0 12 40 0 #40000000" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="MaxWidth" Value="440" />
+      <Setter Property="Margin" Value="20" />
+    </Style>
+    <Style Selector="Border.grip">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="4" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Background" Value="{DynamicResource LineStrongBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,10,0,4" />
+    </Style>
+    <Style Selector="Border.sheet.wide Border.grip">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.bare">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.bare ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.bare ListBoxItem:selected /template/ ContentPresenter, ListBox.bare ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.primary.danger">
+      <Setter Property="Background" Value="{DynamicResource CoralBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.row.current">
+      <Setter Property="Background" Value="{DynamicResource AmberSoftBrush}" />
+    </Style>
+    <Style Selector="Button.row.danger-row">
+      <Setter Property="Foreground" Value="{DynamicResource CoralInkBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <!-- ───────── 동작 목록 시트 ───────── -->
+    <Panel IsVisible="{Binding Sheet.IsOpen}">
+      <Button Classes="plain" Background="{DynamicResource ScrimBrush}" Command="{Binding Sheet.CloseCommand}"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+      <Border x:Name="ActionCard" Classes="sheet" Classes.wide="{Binding IsWide}">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Border Classes="grip" />
+          <StackPanel Grid.Row="1" Margin="22,10,22,8" Spacing="4">
+            <TextBlock Classes="title" Text="{Binding Sheet.Title}" />
+            <TextBlock Classes="caption" Text="{Binding Sheet.Subtitle}" IsVisible="{Binding Sheet.HasSubtitle}" />
+          </StackPanel>
+          <ScrollViewer Grid.Row="2" x:Name="ActionScroll">
+            <ItemsControl ItemsSource="{Binding Sheet.Actions}" Margin="10,0,10,10">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SheetAction">
+                  <Button Classes="row" Classes.danger-row="{Binding IsDanger}" IsEnabled="{Binding IsEnabled}"
+                          Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Sheet.RunCommand}"
+                          CommandParameter="{Binding}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <c:Glyph Data="{Binding Icon}" Size="22" Margin="2,0,14,0" IsVisible="{Binding HasIcon}" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{Binding Label}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Detail}" Classes="soft" FontSize="12.5" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="2" Text="{Binding Value}" Classes="soft num" FontSize="13" VerticalAlignment="Center"
+                                 Margin="12,0,4,0" IsVisible="{Binding HasValue}" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Panel>
+
+    <!-- ───────── 검색해서 고르기 ───────── -->
+    <Panel IsVisible="{Binding Picker.IsOpen}">
+      <Button Classes="plain" Background="{DynamicResource ScrimBrush}" Command="{Binding Picker.CancelCommand}"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+      <Border x:Name="PickerCard" Classes="sheet" Classes.wide="{Binding IsWide}">
+        <Grid RowDefinitions="Auto,Auto,Auto,*">
+          <Border Classes="grip" />
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="22,8,10,6">
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <TextBlock Classes="title" Text="{Binding Picker.Title}" />
+              <TextBlock Classes="caption" Text="{Binding Picker.CountText}" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="icon" Command="{Binding Picker.CancelCommand}" ToolTip.Tip="닫기">
+              <c:Glyph Data="{StaticResource G.Close}" Size="20" />
+            </Button>
+          </Grid>
+          <Grid Grid.Row="2" Margin="16,4,16,10">
+            <TextBox x:Name="PickerSearch" Text="{Binding Picker.Query}" PlaceholderText="이름, 초성(ㄹㅈㅁ), 번호로 찾기"
+                     Padding="40,11,12,11" />
+            <c:Glyph Data="{StaticResource G.Search}" Size="18" Margin="13,0,0,0" HorizontalAlignment="Left"
+                     Foreground="{DynamicResource InkFaintBrush}" IsHitTestVisible="False" />
+          </Grid>
+          <ListBox x:Name="PickerList" Grid.Row="3" Classes="bare" ItemsSource="{Binding Picker.Rows}" Margin="8,0,8,8">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:PickerRow">
+                <Button Classes="row" Classes.current="{Binding IsCurrent}" MinHeight="48" Padding="10,6"
+                        Command="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).Picker.ChooseCommand}"
+                        CommandParameter="{Binding}">
+                  <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                    <Image Source="{Binding Icon}" Width="40" Height="34" Margin="0,0,10,0" IsVisible="{Binding HasIcon}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <TextBlock Grid.Column="1" Text="{Binding Number}" Classes="faint num" FontSize="12" Width="38"
+                               VerticalAlignment="Center" IsVisible="{Binding Number, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Grid.Column="2" Text="{Binding Text}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <c:Glyph Grid.Column="3" Data="{StaticResource G.Check}" Size="18" IsVisible="{Binding IsCurrent}"
+                             Foreground="{DynamicResource AmberInkBrush}" StrokeThickness="2.6" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+    </Panel>
+
+    <!-- ───────── 확인 창 ───────── -->
+    <Panel IsVisible="{Binding Confirm.IsOpen}">
+      <Button Classes="plain" Background="{DynamicResource ScrimBrush}" Command="{Binding Confirm.CancelCommand}"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+      <Border Classes="dialog">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="title" Text="{Binding Confirm.Title}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Confirm.Message}" TextWrapping="Wrap" FontSize="14.5" LineHeight="21" Classes="soft" />
+          <StackPanel Spacing="8" Margin="0,10,0,0">
+            <Button Classes="primary" Classes.danger="{Binding Confirm.FirstIsDanger}" HorizontalAlignment="Stretch"
+                    Content="{Binding Confirm.First}" Command="{Binding Confirm.PickCommand}" CommandParameter="0" />
+            <Button Classes="tonal" HorizontalAlignment="Stretch" IsVisible="{Binding Confirm.HasSecond}"
+                    Content="{Binding Confirm.Second}" Command="{Binding Confirm.PickCommand}" CommandParameter="1" />
+            <Button Classes="ghost" HorizontalAlignment="Stretch" Content="취소" Command="{Binding Confirm.CancelCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Panel>
+  </Panel>
+</UserControl>

@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.EditorCheck"
+             x:DataType="vm:EditorViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.verdictbox">
+      <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style Selector="Border.verdictbox.legal">
+      <Setter Property="Background" Value="{DynamicResource JadeSoftBrush}" />
+    </Style>
+    <Style Selector="Border.verdictbox.illegal">
+      <Setter Property="Background" Value="{DynamicResource CoralSoftBrush}" />
+    </Style>
+    <Style Selector="Border.verdictbox.legal TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource JadeInkBrush}" />
+    </Style>
+    <Style Selector="Border.verdictbox.illegal TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource CoralInkBrush}" />
+    </Style>
+    <Style Selector="Border.bigseal">
+      <Setter Property="Background" Value="{DynamicResource LineStrongBrush}" />
+    </Style>
+    <Style Selector="Border.bigseal.legal">
+      <Setter Property="Background" Value="{DynamicResource JadeBrush}" />
+    </Style>
+    <Style Selector="Border.bigseal.illegal">
+      <Setter Property="Background" Value="{DynamicResource CoralBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="20">
+    <Border Classes="verdictbox" Classes.legal="{Binding IsLegalVerdict}" Classes.illegal="{Binding IsIllegalVerdict}">
+      <Grid ColumnDefinitions="Auto,*">
+        <Border Classes="bigseal" Width="48" Height="48" CornerRadius="24" VerticalAlignment="Top"
+                Classes.legal="{Binding IsLegalVerdict}" Classes.illegal="{Binding IsIllegalVerdict}">
+          <Panel>
+            <c:Glyph Data="{StaticResource G.Check}" Size="26" StrokeThickness="3" Foreground="#FFFFFF" IsVisible="{Binding IsLegalVerdict}" />
+            <c:Glyph Data="{StaticResource G.Alert}" Size="26" StrokeThickness="3.4" Foreground="#FFFFFF" IsVisible="{Binding IsIllegalVerdict}" />
+          </Panel>
+        </Border>
+        <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="3" VerticalAlignment="Center">
+          <TextBlock Classes="title" Text="{Binding VerdictText}" />
+          <TextBlock Text="이 포켓몬은 실제 게임에서 만들 수 있어요." FontSize="13" TextWrapping="Wrap" IsVisible="{Binding IsLegalVerdict}" />
+          <TextBlock Text="아래 항목이 실제 게임과 맞지 않아요. ALM 으로 적법하게 다시 만들 수 있어요." FontSize="13" TextWrapping="Wrap" IsVisible="{Binding IsIllegalVerdict}" />
+          <TextBlock Text="검사하는 중이에요…" FontSize="13" IsVisible="{Binding IsChecking}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Button Classes="primary" HorizontalAlignment="Stretch" Command="{Binding LegalizeCommand}" IsEnabled="{Binding !IsBusy}">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <c:Glyph Data="{StaticResource G.Wand}" Size="19" />
+        <TextBlock Text="ALM 으로 적법화" />
+      </StackPanel>
+    </Button>
+
+    <StackPanel Spacing="8" IsVisible="{Binding HasIssues}">
+      <TextBlock Classes="h" Text="고칠 점" />
+      <ItemsControl ItemsSource="{Binding Issues}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <Grid ColumnDefinitions="Auto,*">
+              <Ellipse Width="7" Height="7" Fill="{DynamicResource CoralBrush}" VerticalAlignment="Top" Margin="2,7,10,0" />
+              <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" FontSize="14" LineHeight="20" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <StackPanel Spacing="8" IsVisible="{Binding HasNotes}">
+      <TextBlock Classes="h" Text="참고할 점" />
+      <ItemsControl ItemsSource="{Binding Notes}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <Grid ColumnDefinitions="Auto,*">
+              <Ellipse Width="7" Height="7" Fill="{DynamicResource AmberBrush}" VerticalAlignment="Top" Margin="2,7,10,0" />
+              <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" FontSize="14" LineHeight="20" Classes="soft" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <StackPanel Spacing="8" IsVisible="{Binding HasEncounterText}">
+      <TextBlock Classes="h" Text="만남 정보" />
+      <Border Classes="inset">
+        <SelectableTextBlock Text="{Binding EncounterText}" TextWrapping="Wrap" FontSize="13" LineHeight="19" />
+      </Border>
+    </StackPanel>
+
+    <StackPanel Spacing="8">
+      <ToggleButton x:Name="ReportToggle" Classes="chip" Content="전체 보고서 보기" HorizontalAlignment="Left" />
+      <Border Classes="inset" IsVisible="{Binding #ReportToggle.IsChecked}">
+        <SelectableTextBlock Text="{Binding LegalityReport}" TextWrapping="Wrap" FontSize="12.5" LineHeight="18" />
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.EditorExtra"
+             x:DataType="vm:EditorViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.mark">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="FontSize" Value="19" />
+      <Setter Property="Foreground" Value="{DynamicResource InkFaintBrush}" />
+    </Style>
+    <Style Selector="Button.mark.blue">
+      <Setter Property="Foreground" Value="#4D7FD6" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.mark.red">
+      <Setter Property="Foreground" Value="#D9577E" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="MemoryTemplate" x:DataType="vm:MemoryViewModel">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h" Text="{Binding Header}" />
+        <c:FlowGrid>
+          <c:PickerField Label="추억" Items="{Binding MemoryList}" SelectedItem="{Binding Memory}" SheetTitle="추억" />
+          <c:PickerField Label="대상" Items="{Binding ArgumentList}" SelectedItem="{Binding Argument}" IsVisible="{Binding HasArgument}" />
+          <c:PickerField Label="강도" Items="{Binding IntensityItems}" SelectedItem="{Binding IntensityItem}" />
+          <c:PickerField Label="기분" Items="{Binding FeelingItems}" SelectedItem="{Binding FeelingItem}" />
+        </c:FlowGrid>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel Spacing="24">
+    <StackPanel Spacing="10" IsVisible="{Binding HasMarkings}">
+      <TextBlock Classes="h" Text="마크" />
+      <ItemsControl ItemsSource="{Binding Markings}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel ItemSpacing="8" LineSpacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MarkingViewModel">
+            <Button Classes="tonal mark" Classes.blue="{Binding IsBlue}" Classes.red="{Binding IsRed}"
+                    Content="{Binding Shape}" Command="{Binding CycleCommand}" IsVisible="{Binding IsAvailable}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="caption" Text="누를 때마다 바뀌어요. 7세대 이후는 없음 → 파랑 → 빨강 순서예요." />
+    </StackPanel>
+
+    <StackPanel Spacing="12" IsVisible="{Binding HasHandler}">
+      <TextBlock Classes="h" Text="지금 데리고 있는 트레이너" />
+      <Border Classes="segbar" HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Classes="seg" GroupName="handler" Content="어버이" IsChecked="{Binding IsWithOT}" />
+          <RadioButton Classes="seg" GroupName="handler" Content="다른 트레이너" IsChecked="{Binding IsWithHandler}" />
+        </StackPanel>
+      </Border>
+      <c:FlowGrid>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="다른 트레이너 이름" />
+          <TextBox Text="{Binding HandlerName}" MaxLength="12" />
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="그 트레이너와의 친밀도" />
+          <Grid ColumnDefinitions="*,8,Auto">
+            <TextBox Classes="num" Text="{Binding HandlerFriendship, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="3" />
+            <Button Grid.Column="2" Classes="tonal small" Content="최대" MinHeight="44" Command="{Binding MaxHandlerFriendshipCommand}" />
+          </Grid>
+        </StackPanel>
+      </c:FlowGrid>
+    </StackPanel>
+
+    <!-- 추억 (어버이 / 소유자) -->
+    <ContentControl Content="{Binding OTMemory}" ContentTemplate="{StaticResource MemoryTemplate}" IsVisible="{Binding OTMemory.IsAvailable}" />
+    <ContentControl Content="{Binding HTMemory}" ContentTemplate="{StaticResource MemoryTemplate}" IsVisible="{Binding HTMemory.IsAvailable}" />
+
+    <StackPanel Spacing="10">
+      <TextBlock Classes="h" Text="리본" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button Classes="tonal small" Command="{Binding SetAllRibbonsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.Ribbon}" Size="16" /><TextBlock Text="달 수 있는 리본 모두 달기" /></StackPanel>
+        </Button>
+        <Button Classes="ghost small" Command="{Binding RemoveRibbonsCommand}" Content="모두 떼기" />
+      </WrapPanel>
+      <TextBlock Classes="caption" Text="이 포켓몬이 지나온 게임에서 실제로 받을 수 있는 리본만 달아요." />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

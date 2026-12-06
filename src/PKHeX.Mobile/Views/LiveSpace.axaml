@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.LiveSpace"
+             x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <Style Selector="Ellipse.status">
+      <Setter Property="Fill" Value="{DynamicResource InkFaintBrush}" />
+    </Style>
+    <Style Selector="Ellipse.status.on">
+      <Setter Property="Fill" Value="{DynamicResource JadeBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer>
+    <StackPanel Margin="14,2,14,24" Spacing="14" MaxWidth="760">
+      <!-- 접속 -->
+      <Border Classes="panel">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="Auto,*">
+            <Ellipse Classes="status" Classes.on="{Binding Live.IsConnected}" Width="12" Height="12" VerticalAlignment="Center" Margin="2,0,12,0" />
+            <StackPanel Grid.Column="1" Spacing="2">
+              <TextBlock Classes="h" Text="{Binding Live.ConnectionLabel}" />
+              <TextBlock Classes="caption" Text="{Binding Live.Status}" />
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="*,10,96" IsEnabled="{Binding Live.IsDisconnected}">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="label" Text="스위치 IP 주소" />
+              <TextBox Text="{Binding Live.Ip}" TextInputOptions.ContentType="Url" PlaceholderText="192.168.0.10" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="6">
+              <TextBlock Classes="label" Text="포트" />
+              <TextBox Classes="num" Text="{Binding Live.Port, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="5" />
+            </StackPanel>
+          </Grid>
+          <Button Classes="primary" HorizontalAlignment="Stretch" Command="{Binding Live.ConnectCommand}" IsVisible="{Binding Live.IsDisconnected}"
+                  IsEnabled="{Binding !Live.IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="8"><c:Glyph Data="{StaticResource G.Link}" Size="18" /><TextBlock Text="접속하기" /></StackPanel>
+          </Button>
+          <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding Live.DisconnectCommand}" IsVisible="{Binding Live.IsConnected}">
+            <StackPanel Orientation="Horizontal" Spacing="8"><c:Glyph Data="{StaticResource G.Unlink}" Size="18" /><TextBlock Text="연결 끊기" /></StackPanel>
+          </Button>
+          <TextBlock Classes="caption" Text="스위치에서 sys-botbase 를 켜고 폰과 같은 Wi-Fi 에 연결해 주세요. 세이브를 열지 않아도 접속하면 게임을 알아내서 빈 세이브를 만들어요. 3DS(NTR)는 그 게임 세이브를 먼저 열어 주세요." />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="warn">
+        <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="19"
+                   Text="SaltyNX · Tesla 오버레이 · 치트(dmnt)가 켜져 있으면 메모리 주소가 어긋나 LiveHeX 가 잘 안 돼요. 접속이 안 되면 홈브류에서 끄고 게임을 다시 실행해 주세요." />
+      </Border>
+
+      <!-- 동작 방식 -->
+      <Border Classes="panel">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="h" Text="동작 방식" Margin="0,0,0,6" />
+          <Grid ColumnDefinitions="*,Auto" MinHeight="52">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="박스를 넘기면 게임에서 읽기" FontWeight="SemiBold" />
+              <TextBlock Classes="caption" FontSize="12" Text="박스 화면이 늘 게임과 같아요" />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Live.AutoReadBox}" />
+          </Grid>
+          <Border Classes="hairline" />
+          <Grid ColumnDefinitions="*,Auto" MinHeight="52">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="칸을 바꾸면 게임에도 바로 보내기" FontWeight="SemiBold" />
+              <TextBlock Classes="caption" FontSize="12" Text="저장·놓기·지우기·옮기기를 그때그때 게임에 써요 (PC판 LiveHeX 와 같아요)" />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Live.AutoSend}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 직접 주고받기 -->
+      <Border Classes="panel" IsVisible="{Binding Live.IsConnected}">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="h" Text="한 칸 직접 주고받기" />
+          <Grid ColumnDefinitions="*,10,*">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="label" Text="박스" />
+              <ComboBox ItemsSource="{Binding Live.BoxNumbers}" SelectedIndex="{Binding Live.BoxIndex}" HorizontalAlignment="Stretch" MinHeight="44" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="6">
+              <TextBlock Classes="label" Text="칸" />
+              <ComboBox ItemsSource="{Binding Live.SlotNumbers}" SelectedIndex="{Binding Live.SlotIndex}" HorizontalAlignment="Stretch" MinHeight="44" />
+            </StackPanel>
+          </Grid>
+          <c:FlowGrid MinColumnWidth="200" ColumnSpacing="8" RowSpacing="8">
+            <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding Live.ReadSlotCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.PickUp}" Size="17" /><TextBlock Text="읽어서 손에 들기" /></StackPanel>
+            </Button>
+            <Button Classes="accent" HorizontalAlignment="Stretch" Command="{Binding Live.WriteSlotCommand}" IsEnabled="{Binding Editor.IsFilled}">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.Send}" Size="17" /><TextBlock Text="손에 든 포켓몬 보내기" /></StackPanel>
+            </Button>
+            <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding Live.ReadBoxCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.Receive}" Size="17" /><TextBlock Text="그 박스 전체 읽기" /></StackPanel>
+            </Button>
+            <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding Live.WriteBoxCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.Send}" Size="17" /><TextBlock Text="그 박스 전체 보내기" /></StackPanel>
+            </Button>
+          </c:FlowGrid>
+        </StackPanel>
+      </Border>
+
+      <!-- 게임 데이터 -->
+      <Border Classes="panel" IsVisible="{Binding Live.IsConnected}">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="h" Text="가방 · 도감" />
+          <TextBlock Classes="caption" Text="먼저 게임에서 읽어 온 뒤에만 보낼 수 있어요. 고치는 곳은 세이브 → 가방 / 도감이에요." />
+          <Grid ColumnDefinitions="Auto,*,Auto" IsEnabled="{Binding Live.CanLiveItems}">
+            <c:Glyph Data="{StaticResource G.Bag}" Size="20" Margin="0,0,10,0" />
+            <TextBlock Grid.Column="1" Text="가방" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+              <Button Classes="tonal small" Content="읽기" Command="{Binding Live.ReadItemsCommand}" />
+              <Button Classes="accent small" Content="보내기" Command="{Binding Live.WriteItemsCommand}" IsEnabled="{Binding Live.ItemsLoaded}" />
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*,Auto" IsEnabled="{Binding Live.CanLiveDex}">
+            <c:Glyph Data="{StaticResource G.Dex}" Size="20" Margin="0,0,10,0" />
+            <TextBlock Grid.Column="1" Text="도감" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+              <Button Classes="tonal small" Content="읽기" Command="{Binding Live.ReadDexCommand}" />
+              <Button Classes="accent small" Content="보내기" Command="{Binding Live.WriteDexCommand}" IsEnabled="{Binding Live.DexLoaded}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

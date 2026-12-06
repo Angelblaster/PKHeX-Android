@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.EditorStats"
+             x:DataType="vm:EditorViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.statname.up">
+      <Setter Property="Foreground" Value="{DynamicResource AmberInkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statname.down">
+      <Setter Property="Foreground" Value="#4D7FD6" />
+    </Style>
+    <Style Selector="TextBox.cell">
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Padding" Value="2,8" />
+      <Setter Property="FontSize" Value="14.5" />
+    </Style>
+    <Style Selector="CheckBox.ht">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="18">
+    <!-- 머리글 -->
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="50,*,48,58,42,Auto" Margin="0,0,0,2">
+        <TextBlock Grid.Column="1" Classes="label" Text="종족값" />
+        <TextBlock Grid.Column="2" Classes="label" Text="{Binding IVShort}" HorizontalAlignment="Center" />
+        <TextBlock Grid.Column="3" Classes="label" Text="{Binding EVShort}" HorizontalAlignment="Center" />
+        <TextBlock Grid.Column="4" Classes="label" Text="실수치" HorizontalAlignment="Right" />
+        <TextBlock Grid.Column="5" Classes="label" Text="특훈" Width="34" TextAlignment="Center" Margin="4,0,0,0" IsVisible="{Binding HasHyperTrain}" />
+      </Grid>
+      <ItemsControl ItemsSource="{Binding Stats}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="6" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:StatRowViewModel">
+            <Grid ColumnDefinitions="50,*,48,58,42,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+                <TextBlock Classes="statname" Classes.up="{Binding IsUp}" Classes.down="{Binding IsDown}" Text="{Binding Name}" FontWeight="Bold" FontSize="13.5" />
+                <TextBlock Classes="statname up" Text="▲" FontSize="9" VerticalAlignment="Center" IsVisible="{Binding IsUp}" />
+                <TextBlock Classes="statname down" Text="▼" FontSize="9" VerticalAlignment="Center" IsVisible="{Binding IsDown}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4" Margin="2,0,8,0">
+                <TextBlock Text="{Binding Base}" Classes="soft num" FontSize="12.5" FontWeight="SemiBold" />
+                <ProgressBar Minimum="0" Maximum="1" Value="{Binding BaseRatio}" Height="4" MinHeight="4" MinWidth="0" CornerRadius="2"
+                             Foreground="{DynamicResource InkSoftBrush}" Background="{DynamicResource LineBrush}" />
+              </StackPanel>
+              <TextBox Grid.Column="2" Classes="num cell" Margin="0,0,4,0"
+                       Text="{Binding IV, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="2" />
+              <TextBox Grid.Column="3" Classes="num cell" Margin="0,0,4,0"
+                       Text="{Binding EV, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="5" />
+              <TextBlock Grid.Column="4" Text="{Binding Total}" Classes="num" FontSize="15.5" FontWeight="ExtraBold"
+                         HorizontalAlignment="Right" VerticalAlignment="Center" />
+              <CheckBox Grid.Column="5" Classes="ht" Width="34" Margin="4,0,0,0" IsChecked="{Binding IsHyperTrained}"
+                        IsVisible="{Binding HasHyperTrain}" ToolTip.Tip="대단한 특훈" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+        <TextBlock Classes="soft num" FontSize="12.5">
+          <Run Text="개체값 합계" /><Run Text=" " /><Run Text="{Binding IVTotal}" FontWeight="Bold" />
+        </TextBlock>
+        <TextBlock Grid.Column="1" Classes="soft num" FontSize="12.5" Text="{Binding EVTotalText}" FontWeight="SemiBold" />
+      </Grid>
+    </StackPanel>
+
+    <!-- 한 번에 바꾸기 -->
+    <WrapPanel ItemSpacing="8" LineSpacing="8">
+      <Button Classes="tonal chip" Command="{Binding MaxIVsCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Max}" Size="14" /><TextBlock Text="개체값 최대" /></StackPanel>
+      </Button>
+      <Button Classes="tonal chip" Command="{Binding ClearEVsCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Reset}" Size="14" /><TextBlock Text="노력치 비우기" /></StackPanel>
+      </Button>
+      <Button Classes="tonal chip" Command="{Binding MaxEVsGBCommand}" IsVisible="{Binding IsGameBoyEV}">
+        <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Max}" Size="14" /><TextBlock Text="노력치(경험) 최대" /></StackPanel>
+      </Button>
+      <Button Classes="tonal chip" Command="{Binding SuggestHyperTrainCommand}" IsVisible="{Binding HasHyperTrain}">
+        <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Bolt}" Size="14" /><TextBlock Text="특훈 추천" /></StackPanel>
+      </Button>
+      <Button Classes="tonal chip" Command="{Binding ClearHyperTrainCommand}" IsVisible="{Binding HasHyperTrain}" Content="특훈 해제" />
+    </WrapPanel>
+    <TextBlock Classes="caption" Text="{Binding HyperTrainInfo}" IsVisible="{Binding HasHyperTrain}" />
+
+    <!-- 잠재파워 -->
+    <Border Classes="inset" IsVisible="{Binding HasHiddenPower}">
+      <StackPanel Spacing="10">
+        <c:PickerField Label="잠재파워 타입" Items="{Binding HiddenPowerTypeList}" SelectedItem="{Binding HiddenPowerType}" SheetTitle="잠재파워 타입" />
+        <TextBlock Classes="caption" Text="{Binding HiddenPower}" />
+        <TextBlock Classes="caption" FontSize="12" Text="타입을 고르면 그 타입이 나오는 가장 높은 개체값으로 맞춰요. 바꾸면 부적법해지는 포켓몬은 그대로 둬요." />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

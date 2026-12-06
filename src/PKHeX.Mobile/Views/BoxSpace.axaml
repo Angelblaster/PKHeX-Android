@@ -1,0 +1,220 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.BoxSpace"
+             x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.slot">
+      <Setter Property="Background" Value="{DynamicResource SlotBrush}" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.slot.empty">
+      <Setter Property="Background" Value="{DynamicResource SlotEmptyBrush}" />
+    </Style>
+    <Style Selector="Button.slot.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
+      <Setter Property="Background" Value="{DynamicResource AmberSoftBrush}" />
+    </Style>
+    <Style Selector="Button.slot.movesrc">
+      <Setter Property="BorderBrush" Value="{DynamicResource InkBrush}" />
+    </Style>
+    <Style Selector="c|Glyph.plus">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ItemsControl.placing Button.slot.empty c|Glyph.plus">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="ItemsControl.placing Button.slot.empty">
+      <Setter Property="BorderBrush" Value="{DynamicResource AmberSoftBrush}" />
+    </Style>
+    <Style Selector="TextBlock.slotlabel">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ItemsControl.party TextBlock.slotlabel">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="ItemsControl.party Image.sprite">
+      <Setter Property="Margin" Value="8,6,8,26" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <!-- ───────── 세이브를 아직 안 열었을 때 ───────── -->
+    <ScrollViewer IsVisible="{Binding NoSave}">
+      <StackPanel Margin="16,4,16,24" Spacing="14" MaxWidth="560">
+        <Border Classes="panel" Padding="20">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="title" Text="세이브를 열어 볼까요?" />
+            <TextBlock Classes="caption" Text="세이브 파일을 열면 여기에 박스가 보여요. 포켓몬 파일(pk*)을 고르면 그 포켓몬을 손에 들어요." />
+            <Button Classes="primary" HorizontalAlignment="Stretch" Command="{Binding OpenSaveCommand}" Margin="0,4,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:Glyph Data="{StaticResource G.Folder}" Size="19" />
+                <TextBlock Text="세이브 파일 열기" />
+              </StackPanel>
+            </Button>
+            <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding ShowNewSaveSheetCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:Glyph Data="{StaticResource G.FileNew}" Size="19" />
+                <TextBlock Text="빈 세이브 만들기" />
+              </StackPanel>
+            </Button>
+            <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:Space.Live}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:Glyph Data="{StaticResource G.Live}" Size="19" />
+                <TextBlock Text="LiveHeX 로 게임에 접속" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Border>
+        <TextBlock Classes="caption" Margin="4,0" Text="스위치 게임은 LiveHeX 로 접속하면 세이브 없이도 감지한 게임의 박스를 바로 읽어 와요." />
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- ───────── 박스 ───────── -->
+    <ScrollViewer IsVisible="{Binding HasSave}">
+    <Grid x:Name="BoxArea" RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="14,0,14,12" MaxWidth="760">
+      <!-- 박스 | 파티 + 도구 -->
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,8">
+        <Border Classes="segbar">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Classes="seg" GroupName="boxparty" Content="박스" IsChecked="{Binding Box.IsBoxView}" />
+            <RadioButton Classes="seg" GroupName="boxparty" Content="파티" IsChecked="{Binding Box.ShowParty}" />
+          </StackPanel>
+        </Border>
+        <Button Grid.Column="2" Classes="tonal small" Command="{Binding Box.ShowToolsCommand}" ToolTip.Tip="박스 도구">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:Glyph Data="{StaticResource G.Wand}" Size="17" />
+            <TextBlock Text="도구" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <!-- 박스 넘기기 -->
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8" IsVisible="{Binding Box.IsBoxView}">
+        <Button Classes="icon" Command="{Binding Box.PrevBoxCommand}" ToolTip.Tip="이전 박스">
+          <c:Glyph Data="{StaticResource G.ChevronLeft}" Size="22" />
+        </Button>
+        <Button Grid.Column="1" Classes="ghost" Command="{Binding Box.ShowBoxListCommand}" HorizontalAlignment="Center" Padding="10,0"
+                ToolTip.Tip="박스 목록">
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <Border Background="{DynamicResource InkBrush}" CornerRadius="8" MinWidth="28" Height="26" Padding="7,0">
+              <TextBlock Text="{Binding Box.BoxNumber}" Classes="num" FontWeight="ExtraBold" FontSize="14"
+                         Foreground="{DynamicResource SurfaceBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Text="{Binding Box.BoxTitle}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource InkBrush}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" />
+            <TextBlock Text="{Binding Box.BoxSubtitle}" Classes="soft num" FontSize="13" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="2" Classes="icon" Command="{Binding Box.NextBoxCommand}" ToolTip.Tip="다음 박스">
+          <c:Glyph Data="{StaticResource G.ChevronRight}" Size="22" />
+        </Button>
+      </Grid>
+      <TextBlock Grid.Row="1" Text="{Binding Box.BoxSubtitle}" Classes="soft" FontSize="13" Margin="4,0,0,10"
+                 IsVisible="{Binding Box.ShowParty}" />
+
+      <!-- 칸 -->
+      <ItemsControl x:Name="SlotList" Grid.Row="2" ItemsSource="{Binding Box.Slots}" VerticalAlignment="Top"
+                    Classes.placing="{Binding Box.PlaceMode}" Classes.party="{Binding Box.ShowParty}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <c:SlotGrid Columns="{Binding Box.Columns}" Spacing="6" MaxCellSize="112" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SlotViewModel">
+            <Button Classes="slot" Classes.empty="{Binding IsEmpty}" Classes.selected="{Binding IsSelected}"
+                    Classes.movesrc="{Binding IsMoveSource}"
+                    Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Box.TapCommand}"
+                    CommandParameter="{Binding}" ToolTip.Tip="{Binding Name}">
+              <Panel>
+                <Image Classes="sprite" Source="{Binding Sprite}" Stretch="Uniform" Margin="3"
+                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                <TextBlock Classes="slotlabel" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"
+                           VerticalAlignment="Bottom" Margin="4,0,4,7" TextTrimming="CharacterEllipsis" />
+                <Rectangle IsVisible="{Binding IsOrigin}" RadiusX="10" RadiusY="10" Margin="1"
+                           Stroke="{DynamicResource AmberBrush}" StrokeThickness="1.8" StrokeDashArray="2.5,2" />
+                <c:Glyph Classes="plus" Data="{StaticResource G.Plus}" Size="18" HorizontalAlignment="Center"
+                         Foreground="{DynamicResource AmberInkBrush}" />
+                <c:Glyph Data="{StaticResource G.Star}" IsFilled="True" Size="12" Margin="3,3,0,0"
+                         HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{DynamicResource AmberBrush}"
+                         IsVisible="{Binding IsShiny}" />
+                <Image Source="{Binding ItemSprite}" Width="15" Height="15" Margin="0,0,2,2"
+                       HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding HasItem}" />
+                <Ellipse Width="8" Height="8" Margin="0,4,4,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                         Fill="{DynamicResource CoralBrush}" IsVisible="{Binding IsIllegal}" />
+              </Panel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <!-- 아래: 놓기/옮기기 안내 · 고른 칸 · 처음 안내 -->
+      <Panel Grid.Row="3" Margin="0,12,0,0">
+        <Border Classes="notice" IsVisible="{Binding Box.IsBusyMode}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <c:Glyph Data="{StaticResource G.Place}" Size="20" Margin="0,0,10,0" Foreground="{DynamicResource AmberInkBrush}" />
+            <TextBlock Grid.Column="1" Text="{Binding Box.ModeText}" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Classes="ghost small" Content="취소" Command="{Binding Box.CancelModesCommand}"
+                    Foreground="{DynamicResource AmberInkBrush}" Margin="8,0,0,0" />
+          </Grid>
+        </Border>
+
+        <Border Classes="panel" Padding="12">
+          <Border.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="Box.HasSelection" />
+              <Binding Path="!Box.IsBusyMode" />
+            </MultiBinding>
+          </Border.IsVisible>
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+            <Border Width="54" Height="48" CornerRadius="12" Background="{DynamicResource SlotBrush}">
+              <Image Source="{Binding Box.SelectedSprite}" Margin="3" RenderOptions.BitmapInterpolationMode="HighQuality" />
+            </Border>
+            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="{Binding Box.SelectedTitle}" FontSize="15.5" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Box.SelectedDetail}" Classes="soft" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <UniformGrid Grid.Row="1" Grid.ColumnSpan="2" Margin="-4,12,-4,0" Rows="1" IsVisible="{Binding Box.SelectedIsFilled}">
+              <Button Classes="primary small" HorizontalAlignment="Stretch" Margin="4,0" Command="{Binding Box.EditSelectedCommand}" IsVisible="{Binding IsPhone}">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.Edit}" Size="16" /><TextBlock Text="편집" /></StackPanel>
+              </Button>
+              <Button Classes="tonal small" HorizontalAlignment="Stretch" Margin="4,0" Command="{Binding Box.ToggleMoveCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.Swap}" Size="16" /><TextBlock Text="옮기기" /></StackPanel>
+              </Button>
+              <Button Classes="danger small" HorizontalAlignment="Stretch" Margin="4,0" Command="{Binding Box.DeleteSelectedCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.Trash}" Size="16" /><TextBlock Text="지우기" /></StackPanel>
+              </Button>
+            </UniformGrid>
+            <Button Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0" Classes="accent small" HorizontalAlignment="Stretch"
+                    IsVisible="{Binding Box.SelectedIsEmpty}" IsEnabled="{Binding Editor.IsFilled}"
+                    Command="{Binding Box.PlaceIntoSelectedCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Glyph Data="{StaticResource G.Place}" Size="17" />
+                <TextBlock Text="{Binding Box.PlaceHereText}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </Border>
+
+        <Border Classes="inset">
+          <Border.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="!Box.HasSelection" />
+              <Binding Path="!Box.IsBusyMode" />
+            </MultiBinding>
+          </Border.IsVisible>
+          <TextBlock Classes="caption" Text="칸을 누르면 그 포켓몬을 손에 들어요. 한 번 더 누르면 편집기가 열려요." />
+        </Border>
+      </Panel>
+    </Grid>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

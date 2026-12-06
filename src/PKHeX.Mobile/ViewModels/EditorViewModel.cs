@@ -59,7 +59,13 @@ public sealed partial class EditorViewModel : ViewModelBase
     public bool IsWithHandler
     {
         get => _pk.CurrentHandler == 1;
-        set { if (_loading) return; _pk.CurrentHandler = (byte)(value ? 1 : 0); Touch(nameof(IsWithHandler)); }
+        set { if (_loading) return; _pk.CurrentHandler = (byte)(value ? 1 : 0); Touch(nameof(IsWithHandler), nameof(IsWithOT)); }
+    }
+
+    public bool IsWithOT
+    {
+        get => !IsWithHandler;
+        set { if (value) IsWithHandler = false; }
     }
 
     private void RefreshExtras()
@@ -115,9 +121,12 @@ public sealed partial class EditorViewModel : ViewModelBase
     public bool HasMetDate => Fmt >= 4;
     public string EVLabel => Fmt <= 2 ? "노력치(경험)" : "노력치";
     public string IVLabel => Fmt <= 2 ? "개체값(DV)" : "개체값";
+    public string IVShort => Fmt <= 2 ? "DV" : "개체값";
+    public string EVShort => Fmt <= 2 ? "경험" : "노력치";
 
     // ───────── 불러오기 ─────────
-    public void Load(PKM pk)
+    /// <summary>포켓몬을 손에 들기. <paramref name="origin"/> 은 꺼내 온 칸(새로 만든 포켓몬이면 null).</summary>
+    public void Load(PKM pk, SlotRef? origin = null)
     {
         _loading = true;
         _pk = pk.Clone();
@@ -126,6 +135,8 @@ public sealed partial class EditorViewModel : ViewModelBase
             _pk = sav.BlankPKM;
             sav.AdaptToSaveFile(_pk);
         }
+        _origin = _pk.Species == 0 ? null : origin;
+        _isModified = false;
         OnPropertyChanged(string.Empty);
         foreach (var s in Stats) s.Refresh();
         foreach (var m in Moves) m.Refresh();
@@ -133,69 +144,114 @@ public sealed partial class EditorViewModel : ViewModelBase
         RefreshExtras();
         _loading = false;
         RefreshDerived();
+        IsModified = false;
+        _main.Box.UpdateMarks();
     }
 
-    // ───────── 편집 중인 포켓몬을 원하는 박스·칸에 바로 복사 ─────────
-    public bool CanCopyToBox => Sav is { BoxCount: > 0 };
-    public IReadOnlyList<string> CopyBoxNames => _main.Box.BoxNames;
-    public IReadOnlyList<string> CopySlotNames =>
-        Enumerable.Range(1, Sav?.BoxSlotCount ?? 30).Select(i => $"{i}번 칸").ToArray();
+    // ───────── 손에 든 포켓몬: 어디서 왔는지, 고쳤는지 ─────────
+    private SlotRef? _origin;
+    private bool _isModified;
 
-    private int _copyBox, _copySlot;
-    public int CopyBox { get => _copyBox; set { if (SetProperty(ref _copyBox, value)) OnPropertyChanged(nameof(CopyTargetInfo)); } }
-    public int CopySlot { get => _copySlot; set { if (SetProperty(ref _copySlot, value)) OnPropertyChanged(nameof(CopyTargetInfo)); } }
-
-    public string CopyTargetInfo
+    /// <summary>꺼내 온 칸 (새로 만든 포켓몬이면 null)</summary>
+    public SlotRef? Origin
     {
-        get
+        get => _origin;
+        set
         {
-            if (Sav is not { } sav || _copyBox < 0 || _copyBox >= sav.BoxCount || _copySlot < 0 || _copySlot >= sav.BoxSlotCount) return "";
-            var cur = sav.GetBoxSlotAtIndex(_copyBox, _copySlot);
-            return cur.Species == 0 ? "빈 칸이에요" : $"지금: {GameInfo.Strings.Species[cur.Species]} Lv.{cur.CurrentLevel} (덮어써요)";
+            if (SetProperty(ref _origin, value))
+            {
+                OnPropertyChanged(nameof(HasOrigin));
+                OnPropertyChanged(nameof(OriginText));
+                OnPropertyChanged(nameof(SaveButtonText));
+                _main.Box.UpdateMarks();
+            }
         }
     }
 
-    private DateTime _overwriteArmed;
+    public bool HasOrigin => Origin is not null;
 
-    [RelayCommand]
-    private void CopyToBox()
+    /// <summary>아래 첫 번째 버튼: 꺼내 온 칸이 있으면 그 칸에 저장, 없으면 가장 가까운 빈칸에</summary>
+    public string SaveButtonText => HasOrigin ? "저장" : "빈칸에 저장";
+
+    /// <summary>꺼내 온 뒤 고쳤는지 (저장하면 다시 false)</summary>
+    public bool IsModified
     {
-        if (Sav is not { } sav) { _main.Toast("먼저 세이브 파일을 열어 주세요.", true); return; }
-        if (_pk.Species == 0) { _main.Toast("빈 포켓몬은 복사할 수 없어요.", true); return; }
-        int box = Math.Clamp(_copyBox, 0, sav.BoxCount - 1), slot = Math.Clamp(_copySlot, 0, sav.BoxSlotCount - 1);
-        var cur = sav.GetBoxSlotAtIndex(box, slot);
-        if (cur.Species != 0 && DateTime.UtcNow - _overwriteArmed > TimeSpan.FromSeconds(3))
+        get => _isModified;
+        set
         {
-            _overwriteArmed = DateTime.UtcNow;
-            _main.Toast($"{box + 1}번 박스 {slot + 1}번 칸에 {GameInfo.Strings.Species[cur.Species]}가 있어요. 덮어쓰려면 3초 안에 한 번 더 눌러 주세요.", true);
+            if (SetProperty(ref _isModified, value))
+                OnPropertyChanged(nameof(OriginText));
+        }
+    }
+
+    public bool IsEmpty => _pk.Species == 0;
+    public bool IsFilled => _pk.Species != 0;
+
+    public string OriginText => IsEmpty ? "박스에서 포켓몬을 골라 손에 들어 보세요"
+        : Origin is { } o ? (IsModified ? $"{o.Describe()}에서 꺼냄 · 고친 내용 저장 전" : $"{o.Describe()}에서 꺼냄")
+        : (IsModified ? "새로 만든 포켓몬 · 아직 놓지 않음" : "새로 만든 포켓몬");
+
+    /// <summary>칸에 저장(놓기)한 뒤: 그 칸이 새 원래 자리</summary>
+    public void MarkSaved(SlotRef where)
+    {
+        Origin = where;
+        IsModified = false;
+    }
+
+    /// <summary>꺼내 온 칸에 그대로 저장</summary>
+    [RelayCommand]
+    private void SaveBack()
+    {
+        if (IsEmpty) return;
+        if (Origin is not { } o)
+        {
+            PutInEmpty();
             return;
         }
-        _overwriteArmed = default;
-        try
-        {
-            sav.SetBoxSlotAtIndex(Export(), box, slot);
-            _main.MarkDirty();
-            _main.Box.Refresh();
-            OnPropertyChanged(nameof(CopyTargetInfo));
-            _main.Toast($"{box + 1}번 박스 {slot + 1}번 칸에 복사했어요.");
-        }
-        catch (Exception ex)
-        {
-            _main.Toast("복사 실패: " + ex.Message, true);
-        }
+        var written = _main.Box.WriteSlot(o, Export());
+        if (written is null) return;
+        MarkSaved(written);
+        _main.Toast($"{written.Describe()}에 저장했어요." + (_main.Live.WillAutoSend(written) ? " 게임에도 보냈어요." : ""));
     }
 
+    /// <summary>가장 가까운 빈 칸에 넣기</summary>
     [RelayCommand]
-    private void RefreshCopyTarget()
+    private void PutInEmpty()
     {
-        OnPropertyChanged(nameof(CanCopyToBox));
-        OnPropertyChanged(nameof(CopySlotNames));
-        if (Sav is { } sav)
-        {
-            if (_copyBox >= sav.BoxCount) CopyBox = 0;
-            if (_copySlot >= sav.BoxSlotCount) CopySlot = 0;
-        }
-        OnPropertyChanged(nameof(CopyTargetInfo));
+        if (IsEmpty) return;
+        if (Sav is null) { _main.Toast("먼저 세이브를 열거나 새로 만들어 주세요.", true); return; }
+        if (_main.Box.FindEmpty() is not { } slot) { _main.Toast("빈 칸이 없어요.", true); return; }
+        var written = _main.Box.WriteSlot(slot, Export());
+        if (written is null) return;
+        MarkSaved(written);
+        _main.Toast($"{written.Describe()}에 넣었어요.");
+    }
+
+    /// <summary>박스로 가서 놓을 칸 고르기</summary>
+    [RelayCommand]
+    private void Place() => _main.BeginPlace();
+
+    /// <summary>더 보기: ALM·쇼다운·파일·리본·손 비우기</summary>
+    [RelayCommand]
+    private void ShowMenu()
+    {
+        if (IsEmpty) return;
+        _main.Sheet.Show(DisplayName,
+        [
+            new SheetAction("ALM 으로 적법화", "G.Wand", () => LegalizeCommand.Execute(null), "부적법한 부분을 고쳐서 다시 만들어요"),
+            new SheetAction("쇼다운 세트로 복사", "G.Copy", () => CopyShowdownCommand.Execute(null), "클립보드에 복사해요"),
+            new SheetAction("포켓몬 파일로 내보내기", "G.Export", () => _main.ExportEntityCommand.Execute(null), "pk 파일로 저장해요"),
+            new SheetAction("달 수 있는 리본 모두 달기", "G.Ribbon", () => SetAllRibbonsCommand.Execute(null)),
+            new SheetAction("리본 모두 떼기", "G.Ribbon", () => RemoveRibbonsCommand.Execute(null)),
+            new SheetAction("손 비우기", "G.Close", () => _ = ClearHand(), "손에 든 포켓몬을 내려놓아요 (세이브는 그대로)", danger: true),
+        ], OriginText);
+    }
+
+    private async Task ClearHand()
+    {
+        if (!await _main.Box.ConfirmDiscardHand()) return;
+        if (Sav is { } sav) Load(sav.BlankPKM);
+        else Load(EntityBlank.GetBlank(_pk.Context));
     }
 
     public PKM Export()
@@ -215,6 +271,7 @@ public sealed partial class EditorViewModel : ViewModelBase
             return;
         foreach (var p in props)
             OnPropertyChanged(p);
+        IsModified = true;
         RefreshDerived();
     }
 
@@ -228,36 +285,126 @@ public sealed partial class EditorViewModel : ViewModelBase
         foreach (var s in Stats) s.Refresh();
         OnPropertyChanged(nameof(Sprite));
         OnPropertyChanged(nameof(ItemSprite));
+        OnPropertyChanged(nameof(HasItemSprite));
         OnPropertyChanged(nameof(BallSprite));
         OnPropertyChanged(nameof(IsShiny));
         OnPropertyChanged(nameof(PID));
         OnPropertyChanged(nameof(EncryptionConstant));
-        OnPropertyChanged(nameof(Gender));
-        OnPropertyChanged(nameof(IsMale));
-        OnPropertyChanged(nameof(IsFemale));
-        OnPropertyChanged(nameof(IsGenderless));
-        OnPropertyChanged(nameof(CanChangeGender));
+        NotifyGender();
+        OnPropertyChanged(nameof(ShowMale));
+        OnPropertyChanged(nameof(ShowFemale));
+        OnPropertyChanged(nameof(ShowGenderless));
+        OnPropertyChanged(nameof(FixedGenderText));
         OnPropertyChanged(nameof(EVTotal));
         OnPropertyChanged(nameof(IVTotal));
+        OnPropertyChanged(nameof(EVTotalText));
         OnPropertyChanged(nameof(HiddenPower));
         OnPropertyChanged(nameof(HiddenPowerType));
         OnPropertyChanged(nameof(HasHiddenPower));
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(SubName));
+        OnPropertyChanged(nameof(HasSubName));
+        OnPropertyChanged(nameof(LevelText));
+        OnPropertyChanged(nameof(PedestalBrush));
+        OnPropertyChanged(nameof(TypeText));
+        OnPropertyChanged(nameof(HeldItemName));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsFilled));
+        OnPropertyChanged(nameof(OriginText));
         ScheduleLegality();
     }
 
-    // ───────── 상단 요약 ─────────
+    // ───────── 머리(받침·이름·적법성 도장) ─────────
     public Bitmap? Sprite => SpriteProvider.GetPokemon(_pk);
     public Bitmap? ItemSprite => SpriteProvider.GetItem(_pk.HeldItem, _pk.Context);
-    public Bitmap? BallSprite => _pk.Species == 0 ? null : SpriteProvider.GetBall(_pk.Ball);
+    public bool HasItemSprite => _pk.Species != 0 && _pk.HeldItem > 0 && ItemSprite is not null;
+    public Bitmap? BallSprite => _pk.Species == 0 || _pk.Format < 3 ? null : SpriteProvider.GetBall(_pk.Ball);
     public Bitmap? ShinyIcon => SpriteProvider.ShinyStar;
-    public string Title => _pk.Species == 0 ? "빈 슬롯" : $"{(_pk.IsNicknamed ? _pk.Nickname : GameInfo.Strings.specieslist[_pk.Species])}  Lv.{_pk.CurrentLevel}";
+    public string Title => _pk.Species == 0 ? "빈 슬롯" : $"{DisplayName}  Lv.{_pk.CurrentLevel}";
     public string FormatInfo => $"{_pk.GetType().Name} · {PKHeXRuntime.GetVersionName(_pk.Version)}";
+
+    private string SpeciesName => _pk.Species < GameInfo.Strings.specieslist.Length ? GameInfo.Strings.specieslist[_pk.Species] : $"#{_pk.Species}";
+
+    /// <summary>머리에 크게: 닉네임이 있으면 닉네임</summary>
+    public string DisplayName => _pk.Species == 0 ? "빈손" : _pk.IsEgg ? $"{SpeciesName}의 알" : _pk.IsNicknamed ? _pk.Nickname : SpeciesName;
+
+    /// <summary>닉네임이 있을 때 아래에 작게 종 이름</summary>
+    public string SubName => _pk.Species != 0 && _pk.IsNicknamed && !_pk.IsEgg ? SpeciesName : "";
+    public bool HasSubName => SubName.Length > 0;
+    public string LevelText => _pk.Species == 0 ? "" : $"Lv.{_pk.CurrentLevel}";
+
+    /// <summary>타입 두 개 (1·2세대는 내부 번호를 지금 번호로 바꿔서)</summary>
+    private (int A, int B) Types
+    {
+        get
+        {
+            var pi = _pk.PersonalInfo;
+            int a = pi.Type1, b = pi.Type2;
+            if (pi is PersonalInfo1 or PersonalInfo2)
+                return (Controls.TypeColors.FromGameBoy(a), Controls.TypeColors.FromGameBoy(b));
+            return (a, b);
+        }
+    }
+
+    public Avalonia.Media.IBrush PedestalBrush => _pk.Species == 0
+        ? Controls.TypeColors.Empty
+        : Controls.TypeColors.Pedestal(Types.A, Types.B);
+
+    public string TypeText
+    {
+        get
+        {
+            if (_pk.Species == 0) return "";
+            var t = GameInfo.Strings.types;
+            var (a, b) = Types;
+            string Name(int i) => i >= 0 && i < t.Length ? t[i] : "?";
+            return a == b ? Name(a) : $"{Name(a)} / {Name(b)}";
+        }
+    }
+
+    public string HeldItemName => _pk.HeldItem > 0 && Find(ItemList, _pk.HeldItem) is { } it ? it.Text : "";
+
+    // ───────── 적법성 ─────────
+    public enum Verdict { None, Checking, Legal, Illegal }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChecking), nameof(IsLegalVerdict), nameof(IsIllegalVerdict), nameof(VerdictText))]
+    private Verdict _legality = Verdict.None;
 
     [ObservableProperty] private bool _isLegal = true;
     [ObservableProperty] private string _legalitySummary = "";
     [ObservableProperty] private string _legalityReport = "";
     [ObservableProperty] private bool _isBusy;
+
+    /// <summary>고쳐야 할 점(부적법), 참고할 점(의심), 만남 정보</summary>
+    [ObservableProperty] private IReadOnlyList<string> _issues = [];
+    [ObservableProperty] private IReadOnlyList<string> _notes = [];
+    [ObservableProperty] private string _encounterText = "";
+
+    public bool IsChecking => Legality == Verdict.Checking;
+    public bool IsLegalVerdict => Legality == Verdict.Legal;
+    public bool IsIllegalVerdict => Legality == Verdict.Illegal;
+    public bool HasIssues => Issues.Count > 0;
+    public bool HasNotes => Notes.Count > 0;
+    public bool HasEncounterText => EncounterText.Length > 0;
+
+    public string VerdictText => Legality switch
+    {
+        Verdict.Legal => "적법",
+        Verdict.Illegal => Issues.Count > 0 ? $"부적법 {Issues.Count}" : "부적법",
+        Verdict.Checking => "검사 중",
+        _ => "",
+    };
+
+    partial void OnIssuesChanged(IReadOnlyList<string> value)
+    {
+        OnPropertyChanged(nameof(HasIssues));
+        OnPropertyChanged(nameof(VerdictText));
+    }
+
+    partial void OnNotesChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(HasNotes));
+    partial void OnEncounterTextChanged(string value) => OnPropertyChanged(nameof(HasEncounterText));
 
     private void ScheduleLegality()
     {
@@ -267,26 +414,173 @@ public sealed partial class EditorViewModel : ViewModelBase
         if (pk.Species == 0)
         {
             IsLegal = true;
+            Legality = Verdict.None;
             LegalitySummary = "";
             LegalityReport = "";
+            Issues = [];
+            Notes = [];
+            EncounterText = "";
             return;
         }
+        if (Legality == Verdict.None)
+            Legality = Verdict.Checking;
         _ = Task.Run(async () =>
         {
-            await Task.Delay(250, cts.Token);
+            await Task.Delay(220, cts.Token);
             var la = new LegalityAnalysis(pk);
             var report = la.Report(PKHeXRuntime.Language, true);
             var valid = la.Valid;
+            var (issues, notes, encounter) = Describe(la, pk);
             if (cts.IsCancellationRequested)
                 return;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 IsLegal = valid;
+                Issues = issues;
+                Notes = notes;
+                EncounterText = encounter;
+                Legality = valid ? Verdict.Legal : Verdict.Illegal;
                 LegalitySummary = valid ? "적법" : "부적법";
                 LegalityReport = report;
+                OnPropertyChanged(nameof(VerdictText));
             });
         }, cts.Token).ContinueWith(_ => { }, TaskScheduler.Default);
     }
+
+    /// <summary>검사 결과를 줄 단위로: 부적법(고칠 점) / 의심(참고) / 만남 정보</summary>
+    private static (string[] Issues, string[] Notes, string Encounter) Describe(LegalityAnalysis la, PKM pk)
+    {
+        try
+        {
+            var ctx = LegalityLocalizationContext.Create(la, PKHeXRuntime.Language);
+            if (_judgeWords.Length == 0)
+            {
+                var set = ctx.Settings;
+                _judgeWords = new[] { set.Description(Severity.Invalid), set.Description(Severity.Fishy), set.Description(Severity.Valid) }
+                    .Where(x => !string.IsNullOrWhiteSpace(x)).OrderByDescending(x => x.Length).ToArray();
+            }
+            var issues = new List<string>();
+            var notes = new List<string>();
+            var info = la.Info;
+            for (int i = 0; i < info.Moves.Length; i++)
+            {
+                if (!info.Moves[i].Valid)
+                    issues.Add(Strip(ctx.FormatMove(info.Moves[i], i + 1, pk.Context)));
+            }
+            if (pk.Format >= 6)
+            {
+                for (int i = 0; i < info.Relearn.Length; i++)
+                {
+                    if (!info.Relearn[i].Valid)
+                        issues.Add(Strip(ctx.FormatRelearn(info.Relearn[i], i + 1)));
+                }
+            }
+            foreach (var chk in la.Results)
+            {
+                if (!chk.Valid)
+                    issues.Add(Strip(ctx.Humanize(chk)));
+                else if (chk.Judgement == Severity.Fishy)
+                    notes.Add(Strip(ctx.Humanize(chk)));
+            }
+            var lines = new List<string>();
+            LegalityFormatting.AddEncounterInfo(ctx, lines);
+            return ([.. issues.Distinct()], [.. notes.Distinct()], string.Join(Environment.NewLine, lines.Where(l => !string.IsNullOrWhiteSpace(l))));
+        }
+        catch (Exception)
+        {
+            return ([], [], "");
+        }
+    }
+
+    private static string[] _judgeWords = [];
+
+    /// <summary>"유효하지 않음: ..." 처럼 앞에 붙는 판정 낱말은 목록 제목(고칠 점/참고할 점)이 대신하므로 떼요</summary>
+    private static string Strip(string line)
+    {
+        line = line.Trim();
+        foreach (var w in _judgeWords)
+        {
+            if (w.Length == 0 || !line.StartsWith(w, StringComparison.Ordinal))
+                continue;
+            line = line[w.Length..].TrimStart(' ', ':', '\t');
+            break;
+        }
+        return line;
+    }
+
+    // ───────── 편집기 구역: 0 기본, 1 능력치, 2 기술, 3 출신, 4 기타, 5 검사 ─────────
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMainTab), nameof(IsStatsTab), nameof(IsMovesTab), nameof(IsOriginTab), nameof(IsExtraTab), nameof(IsCheckTab))]
+    private int _tab;
+
+    public bool IsMainTab { get => Tab == 0; set { if (value) Tab = 0; } }
+    public bool IsStatsTab { get => Tab == 1; set { if (value) Tab = 1; } }
+    public bool IsMovesTab { get => Tab == 2; set { if (value) Tab = 2; } }
+    public bool IsOriginTab { get => Tab == 3; set { if (value) Tab = 3; } }
+    public bool IsExtraTab { get => Tab == 4; set { if (value) Tab = 4; } }
+    public bool IsCheckTab { get => Tab == 5; set { if (value) Tab = 5; } }
+
+    [RelayCommand]
+    private void ShowCheck() { Tab = 5; _main.ShowEditor(); }
+
+    // ───────── 고르기 칸에 쓸 목록 (번호가 아닌 값도 ComboItem 으로) ─────────
+    public IReadOnlyList<ComboItem> FormItems => FormList.Select((f, i) => new ComboItem(string.IsNullOrWhiteSpace(f) ? $"폼 {i}" : f, i)).ToArray();
+
+    public ComboItem? FormItem
+    {
+        get => Find(FormItems, _pk.Form);
+        set { if (value is not null) Form = value.Value; }
+    }
+
+    public IReadOnlyList<ComboItem> AbilityItems
+    {
+        get
+        {
+            var list = AbilityList;
+            var items = new ComboItem[list.Count];
+            for (int i = 0; i < list.Count; i++)
+            {
+                // PKHeX 목록은 숨겨진 특성에 "(H)" 가 붙어 있어서 우리말로 바꿔 줌
+                var text = list[i].Text.Replace(" (H)", "").Replace("(H)", "").Trim();
+                var tag = list.Count >= 3 && i == 2 ? "  (숨겨진 특성)" : "";
+                items[i] = new ComboItem(text + tag, i);
+            }
+            return items;
+        }
+    }
+
+    public ComboItem? AbilityItem
+    {
+        get => Find(AbilityItems, AbilityIndex);
+        set { if (value is not null) AbilityIndex = value.Value; }
+    }
+
+    /// <summary>성격 목록: 이름 옆에 오르고 내리는 능력치 (예: 고집 +공격 −특공)</summary>
+    public IReadOnlyList<ComboItem> NatureItems => _natureItems ??= NatureList.Select(n => new ComboItem(NatureLabel(n), n.Value)).ToArray();
+    private ComboItem[]? _natureItems;
+
+    private static string NatureLabel(ComboItem n)
+    {
+        if (n.Value is < 0 or >= 25) return n.Text;
+        int up = n.Value / 5, down = n.Value % 5;
+        if (up == down) return $"{n.Text}  (보정 없음)";
+        string[] stat = ["공격", "방어", "스피드", "특공", "특방"];
+        return $"{n.Text}  +{stat[up]} −{stat[down]}";
+    }
+
+    public ComboItem? NatureItem
+    {
+        get => Find(NatureItems, (int)_pk.Nature);
+        set { if (value is not null) Nature = Find(NatureList, value.Value); }
+    }
+
+    public ComboItem? StatNatureItem
+    {
+        get => Find(NatureItems, (int)_pk.StatAlignment);
+        set { if (value is not null) StatNature = Find(NatureList, value.Value); }
+    }
+
+    public string EVTotalText => Fmt <= 2 ? $"합계 {EVTotal}" : $"합계 {EVTotal} / 510";
 
     // ───────── 기본 정보 ─────────
     public ComboItem? Species
@@ -376,7 +670,7 @@ public sealed partial class EditorViewModel : ViewModelBase
                 FixGender(); // PID 재생성은 성별이 불가능한 값이면 끝나지 않음
                 _pk.SetPIDNature(_pk.Nature);
             }
-            Touch(nameof(Nature), nameof(StatNature));
+            Touch(nameof(Nature), nameof(StatNature), nameof(NatureItem), nameof(StatNatureItem));
         }
     }
 
@@ -388,7 +682,7 @@ public sealed partial class EditorViewModel : ViewModelBase
         {
             if (_loading || value is null) return;
             _pk.StatAlignment = (Core.Nature)value.Value;
-            Touch(nameof(StatNature));
+            Touch(nameof(StatNature), nameof(StatNatureItem));
         }
     }
 
@@ -403,8 +697,10 @@ public sealed partial class EditorViewModel : ViewModelBase
             FixGender(); // 폼마다 성별 비율이 다른 종(요가토 등)
             _pk.RefreshAbility(Math.Clamp(_pk.AbilityNumber >> 1, 0, 2));
             OnPropertyChanged(nameof(AbilityList));
+            OnPropertyChanged(nameof(AbilityItems));
             OnPropertyChanged(nameof(AbilityIndex));
-            Touch(nameof(Form), nameof(HasFormArgument));
+            OnPropertyChanged(nameof(AbilityItem));
+            Touch(nameof(Form), nameof(FormItem), nameof(HasFormArgument));
         }
     }
 
@@ -447,7 +743,7 @@ public sealed partial class EditorViewModel : ViewModelBase
         {
             if (_loading || value < 0) return;
             _pk.RefreshAbility(value);
-            Touch(nameof(AbilityIndex));
+            Touch(nameof(AbilityIndex), nameof(AbilityItem));
         }
     }
 
@@ -521,6 +817,20 @@ public sealed partial class EditorViewModel : ViewModelBase
     public bool IsFemale { get => _pk.Gender == 1; set { if (value) SetGender(1); } }
     public bool IsGenderless { get => _pk.Gender == 2; set { if (value) SetGender(2); } }
     public bool CanChangeGender => _pk.PersonalInfo.IsDualGender;
+
+    /// <summary>화면에 보일 성별 선택지: 그 종이 가질 수 있는 것만 (성별 있는 종에 '무성'은 아예 안 보임)</summary>
+    public bool ShowMale => _pk.Species != 0 && IsGenderPossible(0);
+    public bool ShowFemale => _pk.Species != 0 && IsGenderPossible(1);
+    public bool ShowGenderless => _pk.Species != 0 && IsGenderPossible(2);
+
+    /// <summary>성별이 정해진 종: 고를 수 없으니 글로만 보여 줌</summary>
+    public string FixedGenderText => _pk.PersonalInfo switch
+    {
+        { Genderless: true } => "무성 (성별이 없는 포켓몬)",
+        { OnlyMale: true } => "수컷만 있는 포켓몬",
+        { OnlyFemale: true } => "암컷만 있는 포켓몬",
+        _ => "",
+    };
 
     /// <summary>이 종(폼)이 가질 수 있는 성별인지. 성별이 있는 종은 ♂/♀ 만, 무성인 종은 무성만.</summary>
     public bool IsGenderPossible(byte g)
@@ -920,10 +1230,16 @@ public sealed partial class EditorViewModel : ViewModelBase
         set { if (_loading) return; _pk.DisplaySID = value; Touch(nameof(DisplaySID)); }
     }
 
+    public bool OTMale
+    {
+        get => !OTFemale;
+        set { if (value) OTFemale = false; }
+    }
+
     public bool OTFemale
     {
         get => _pk.OriginalTrainerGender == 1;
-        set { if (_loading) return; _pk.OriginalTrainerGender = (byte)(value ? 1 : 0); Touch(nameof(OTFemale)); }
+        set { if (_loading) return; _pk.OriginalTrainerGender = (byte)(value ? 1 : 0); Touch(nameof(OTFemale), nameof(OTMale)); }
     }
 
     public ComboItem? Version
@@ -1146,7 +1462,7 @@ public sealed class StatRowViewModel(EditorViewModel owner, int index, string na
 }
 
 /// <summary>기술 1칸</summary>
-public sealed class MoveSlotViewModel(EditorViewModel owner, int index, bool relearn) : ObservableObject
+public sealed partial class MoveSlotViewModel(EditorViewModel owner, int index, bool relearn) : ObservableObject
 {
     private PKM Pk => owner.Entity;
     public string Label => relearn ? $"떠올리기 {index + 1}" : $"기술 {index + 1}";
@@ -1198,6 +1514,12 @@ public sealed class MoveSlotViewModel(EditorViewModel owner, int index, bool rel
     }
 
     public int PP => relearn ? 0 : Pk.GetMovePP(Pk.GetMove(index), PPUps);
-    public bool ShowPP => !relearn;
+    public bool ShowPP => !relearn && Pk.GetMove(index) != 0;
+    public string PPText => PPUps > 0 ? $"PP {PP}  (+{PPUps})" : $"PP {PP}";
+
+    /// <summary>포인트업 0→1→2→3→0</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void CyclePPUps() => PPUps = (PPUps + 1) % 4;
+
     public void Refresh() => OnPropertyChanged(string.Empty);
 }

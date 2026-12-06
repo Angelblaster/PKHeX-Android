@@ -200,36 +200,24 @@ public sealed partial class GiftDbViewModel(MainViewModel main) : ViewModelBase
         return last;
     }
 
-    internal void ToEditor(GiftRowViewModel row)
+    internal async void ToEditor(GiftRowViewModel row)
     {
+        if (!await main.Box.ConfirmDiscardHand()) return;
         var pk = CreateBest(row.Gift, out var msg);
         if (pk is null) { main.Toast(msg, true); return; }
         main.Editor.Load(pk);
         main.ShowEditor();
-        main.Toast($"{row.Title} → 편집기 ({msg})", msg.StartsWith("부적법"));
+        main.Toast($"{row.Title}을(를) 손에 들었어요 ({msg})", msg.StartsWith("부적법"));
     }
 
     internal void ToBox(GiftRowViewModel row)
     {
-        if (main.Sav is not { } sav) return;
+        if (main.Sav is null) return;
         var pk = CreateBest(row.Gift, out var msg);
         if (pk is null) { main.Toast(msg, true); return; }
-        int box = main.Box.CurrentBox;
-        for (int b = 0; b < sav.BoxCount; b++)
-        {
-            int bb = (box + b) % sav.BoxCount;
-            for (int s = 0; s < sav.BoxSlotCount; s++)
-            {
-                if (sav.GetBoxSlotAtIndex(bb, s).Species != 0)
-                    continue;
-                sav.SetBoxSlotAtIndex(pk, bb, s);
-                main.MarkDirty();
-                main.Box.Refresh();
-                main.Toast($"{bb + 1}번 박스 {s + 1}번째에 넣었어요. ({msg})", msg.StartsWith("부적법"));
-                return;
-            }
-        }
-        main.Toast("빈 칸이 없어요.", true);
+        if (main.Box.FindEmpty() is not { } slot) { main.Toast("빈 칸이 없어요.", true); return; }
+        if (main.Box.WriteSlot(slot, pk) is { } w)
+            main.Toast($"{w.Describe()}에 넣었어요 ({msg})", msg.StartsWith("부적법"));
     }
 }
 

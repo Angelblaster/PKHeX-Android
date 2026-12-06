@@ -1,0 +1,340 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.CreateSpace"
+             x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox.bare">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.bare ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.bare ListBoxItem:selected /template/ ContentPresenter, ListBox.bare ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="Background" Value="{DynamicResource CoralSoftBrush}" />
+    </Style>
+    <Style Selector="Border.badge TextBlock">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource CoralInkBrush}" />
+    </Style>
+    <Style Selector="Border.badge.legal">
+      <Setter Property="Background" Value="{DynamicResource JadeSoftBrush}" />
+    </Style>
+    <Style Selector="Border.badge.legal TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource JadeInkBrush}" />
+    </Style>
+    <Style Selector="Border.badge.plain">
+      <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+    </Style>
+    <Style Selector="Border.badge.plain TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InkSoftBrush}" />
+    </Style>
+    <Style Selector="Border.result">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Padding" Value="12" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+    <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="0,2,0,10">
+      <Border Classes="segbar" HorizontalAlignment="Left" Margin="14,0">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Classes="seg" GroupName="create" Content="쇼다운"
+                       IsChecked="{Binding CreateTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=0}" />
+          <RadioButton Classes="seg" GroupName="create" Content="만남"
+                       IsChecked="{Binding CreateTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=1}" />
+          <RadioButton Classes="seg" GroupName="create" Content="이벤트"
+                       IsChecked="{Binding CreateTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=2}" />
+          <RadioButton Classes="seg" GroupName="create" Content="도감 채우기"
+                       IsChecked="{Binding CreateTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=3}" />
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+    <Panel Grid.Row="1">
+      <!-- ───────── 쇼다운 세트 ───────── -->
+      <ScrollViewer IsVisible="{Binding CreateTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=0}">
+        <StackPanel Margin="14,0,14,24" Spacing="14" MaxWidth="760">
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="h" Text="쇼다운 세트로 만들기" />
+              <TextBlock Classes="caption" Text="쇼다운 형식(영어·한국어)을 붙여 넣으면 ALM 이 이 세이브에서 적법한 포켓몬을 만들어요. 한 마리면 손에 들고, 여러 마리면 지금 박스의 빈 칸에 차례로 넣어요." />
+              <TextBox Text="{Binding Tools.ShowdownText}" AcceptsReturn="True" TextWrapping="Wrap" Height="200"
+                       VerticalContentAlignment="Top" FontSize="13.5"
+                       PlaceholderText="Garchomp @ Choice Scarf&#x0a;Ability: Rough Skin&#x0a;EVs: 252 Atk / 4 SpD / 252 Spe&#x0a;Jolly Nature&#x0a;- Earthquake" />
+              <Grid ColumnDefinitions="Auto,8,*">
+                <Button Classes="tonal" Command="{Binding Tools.PasteCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.Paste}" Size="18" /><TextBlock Text="붙여넣기" /></StackPanel>
+                </Button>
+                <Button Grid.Column="2" Classes="primary" HorizontalAlignment="Stretch" Command="{Binding Tools.ImportCommand}"
+                        IsEnabled="{Binding !Tools.IsBusy}">
+                  <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.Wand}" Size="18" /><TextBlock Text="적법하게 만들기" /></StackPanel>
+                </Button>
+              </Grid>
+              <TextBlock Classes="caption" Text="{Binding Tools.Progress}" IsVisible="{Binding Tools.IsBusy}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="inset" IsVisible="{Binding NoSave}">
+            <TextBlock Classes="caption" Text="먼저 세이브를 열거나 새로 만들어 주세요. 만들 포켓몬의 게임·트레이너는 그 세이브를 따라요." />
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- ───────── 만남 데이터베이스 ───────── -->
+      <Grid IsVisible="{Binding CreateTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=1}" RowDefinitions="Auto,Auto,*">
+        <Border Classes="panel" Margin="14,0,14,10" MaxWidth="760">
+          <StackPanel Spacing="12">
+            <c:FlowGrid MinColumnWidth="220">
+              <c:PickerField Label="포켓몬" Items="{Binding Encounters.SpeciesList}" SelectedItem="{Binding Encounters.Species}"
+                             Icon="Species" Placeholder="아무 포켓몬" SheetTitle="찾을 포켓몬" />
+              <c:PickerField Label="기술" Items="{Binding Encounters.MoveList}" SelectedItem="{Binding Encounters.Move1}"
+                             Placeholder="아무 기술" SheetTitle="배우고 있을 기술" />
+              <c:PickerField Label="기술 하나 더" Items="{Binding Encounters.MoveList}" SelectedItem="{Binding Encounters.Move2}"
+                             Placeholder="아무 기술" SheetTitle="배우고 있을 기술" IsVisible="{Binding Encounters.ShowFilters}" />
+              <c:PickerField Label="게임" Items="{Binding Encounters.VersionList}" SelectedItem="{Binding Encounters.Version}"
+                             IsVisible="{Binding Encounters.ShowFilters}" SheetTitle="게임" />
+            </c:FlowGrid>
+            <StackPanel Spacing="10" IsVisible="{Binding Encounters.ShowFilters}">
+              <TextBlock Classes="label" Text="만남 종류" />
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <ToggleButton Classes="chip" Content="야생" IsChecked="{Binding Encounters.TypeWild}" />
+                <ToggleButton Classes="chip" Content="고정" IsChecked="{Binding Encounters.TypeStatic}" />
+                <ToggleButton Classes="chip" Content="교환" IsChecked="{Binding Encounters.TypeTrade}" />
+                <ToggleButton Classes="chip" Content="이벤트" IsChecked="{Binding Encounters.TypeGift}" />
+                <ToggleButton Classes="chip" Content="알" IsChecked="{Binding Encounters.TypeEgg}" />
+              </WrapPanel>
+              <c:FlowGrid MinColumnWidth="220">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="label" Text="이로치" />
+                  <Border Classes="segbar" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Classes="seg" GroupName="encshiny" Content="상관없음" IsChecked="{Binding Encounters.ShinyFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=0}" />
+                      <RadioButton Classes="seg" GroupName="encshiny" Content="이로치" IsChecked="{Binding Encounters.ShinyFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=1}" />
+                      <RadioButton Classes="seg" GroupName="encshiny" Content="일반" IsChecked="{Binding Encounters.ShinyFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=2}" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="label" Text="알" />
+                  <Border Classes="segbar" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Classes="seg" GroupName="encegg" Content="상관없음" IsChecked="{Binding Encounters.EggFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=0}" />
+                      <RadioButton Classes="seg" GroupName="encegg" Content="알만" IsChecked="{Binding Encounters.EggFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=1}" />
+                      <RadioButton Classes="seg" GroupName="encegg" Content="알 빼고" IsChecked="{Binding Encounters.EggFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=2}" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </c:FlowGrid>
+            </StackPanel>
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ToggleButton Classes="chip" IsChecked="{Binding Encounters.ShowFilters}">
+                <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Filter}" Size="15" /><TextBlock Text="조건 더" /></StackPanel>
+              </ToggleButton>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button Classes="ghost small" Content="초기화" Command="{Binding Encounters.ResetFiltersCommand}" />
+                <Button Classes="tonal small" Content="취소" Command="{Binding Encounters.CancelCommand}" IsVisible="{Binding Encounters.IsSearching}" />
+                <Button Classes="primary small" Command="{Binding Encounters.SearchCommand}" IsVisible="{Binding !Encounters.IsSearching}" IsEnabled="{Binding HasSave}">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.Search}" Size="16" /><TextBlock Text="찾기" /></StackPanel>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="18,0,18,8" MaxWidth="760">
+          <TextBlock Classes="caption" Text="{Binding Encounters.Summary}" VerticalAlignment="Center" />
+          <ToggleButton Grid.Column="1" Classes="chip" Margin="8,0,0,0" IsChecked="{Binding Encounters.LegalOnly}" ToolTip.Tip="이 세이브에서 적법하게 만들어지는 것만">
+            <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Check}" Size="14" StrokeThickness="2.6" /><TextBlock Text="적법만" /></StackPanel>
+          </ToggleButton>
+        </Grid>
+        <ListBox Grid.Row="2" Classes="bare" ItemsSource="{Binding Encounters.Results}" Margin="14,0" MaxWidth="760">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:EncounterRowViewModel">
+              <Border Classes="result">
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                  <Border Width="56" Height="50" CornerRadius="12" Background="{DynamicResource SlotBrush}" VerticalAlignment="Top">
+                    <Panel>
+                      <Image Source="{Binding Sprite}" Margin="3" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                      <c:Glyph Data="{StaticResource G.Star}" IsFilled="True" Size="12" Margin="3" HorizontalAlignment="Left" VerticalAlignment="Top"
+                               Foreground="{DynamicResource AmberBrush}" IsVisible="{Binding IsShiny}" />
+                    </Panel>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="3">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14.5" TextTrimming="CharacterEllipsis" />
+                      <Border Grid.Column="1" Classes="badge" Classes.legal="{Binding IsLegal}" Margin="6,0,0,0" VerticalAlignment="Top">
+                        <Panel>
+                          <TextBlock Text="적법" IsVisible="{Binding IsLegal}" />
+                          <TextBlock Text="부적법" IsVisible="{Binding !IsLegal}" />
+                        </Panel>
+                      </Border>
+                    </Grid>
+                    <TextBlock Text="{Binding Line1}" Classes="soft" FontSize="12.5" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Line2}" Classes="faint" FontSize="12" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0" HorizontalAlignment="Right">
+                    <Button Classes="tonal small" Command="{Binding ToBoxCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.Place}" Size="16" /><TextBlock Text="빈칸에" /></StackPanel>
+                    </Button>
+                    <Button Classes="primary small" Command="{Binding OpenCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.PickUp}" Size="16" /><TextBlock Text="손에 들기" /></StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+
+      <!-- ───────── 이상한 소포(이벤트) ───────── -->
+      <Grid IsVisible="{Binding CreateTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=2}" RowDefinitions="Auto,Auto,*">
+        <Border Classes="panel" Margin="14,0,14,10" MaxWidth="760">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,8,Auto">
+              <Panel>
+                <TextBox Text="{Binding Gifts.Search}" PlaceholderText="이벤트 이름, 포켓몬, 어버이, 카드 번호" Padding="40,11,12,11" />
+                <c:Glyph Data="{StaticResource G.Search}" Size="18" Margin="13,0,0,0" HorizontalAlignment="Left"
+                         Foreground="{DynamicResource InkFaintBrush}" IsHitTestVisible="False" />
+              </Panel>
+              <ToggleButton Grid.Column="2" Classes="chip" Height="44" IsChecked="{Binding Gifts.ShowFilters}" ToolTip.Tip="조건">
+                <c:Glyph Data="{StaticResource G.Filter}" Size="17" />
+              </ToggleButton>
+            </Grid>
+            <StackPanel Spacing="12" IsVisible="{Binding Gifts.ShowFilters}">
+              <c:PickerField Label="포켓몬" Items="{Binding Gifts.SpeciesChoices}" SelectedItem="{Binding Gifts.Species}" Icon="Species" SheetTitle="포켓몬" Placeholder="(전체)" />
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="세대" />
+                <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                  <Border Classes="segbar" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Classes="seg" GroupName="giftgen" Content="전체" IsChecked="{Binding Gifts.Generation, Converter={x:Static c:IntIs.Instance}, ConverterParameter=0}" />
+                      <RadioButton Classes="seg" GroupName="giftgen" Content="4" IsChecked="{Binding Gifts.Generation, Converter={x:Static c:IntIs.Instance}, ConverterParameter=1}" />
+                      <RadioButton Classes="seg" GroupName="giftgen" Content="5" IsChecked="{Binding Gifts.Generation, Converter={x:Static c:IntIs.Instance}, ConverterParameter=2}" />
+                      <RadioButton Classes="seg" GroupName="giftgen" Content="6" IsChecked="{Binding Gifts.Generation, Converter={x:Static c:IntIs.Instance}, ConverterParameter=3}" />
+                      <RadioButton Classes="seg" GroupName="giftgen" Content="7" IsChecked="{Binding Gifts.Generation, Converter={x:Static c:IntIs.Instance}, ConverterParameter=4}" />
+                      <RadioButton Classes="seg" GroupName="giftgen" Content="8" IsChecked="{Binding Gifts.Generation, Converter={x:Static c:IntIs.Instance}, ConverterParameter=5}" />
+                      <RadioButton Classes="seg" GroupName="giftgen" Content="9" IsChecked="{Binding Gifts.Generation, Converter={x:Static c:IntIs.Instance}, ConverterParameter=6}" />
+                    </StackPanel>
+                  </Border>
+                </ScrollViewer>
+              </StackPanel>
+              <c:FlowGrid MinColumnWidth="220">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="label" Text="이로치" />
+                  <Border Classes="segbar" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Classes="seg" GroupName="giftshiny" Content="상관없음" IsChecked="{Binding Gifts.ShinyFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=0}" />
+                      <RadioButton Classes="seg" GroupName="giftshiny" Content="이로치" IsChecked="{Binding Gifts.ShinyFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=1}" />
+                      <RadioButton Classes="seg" GroupName="giftshiny" Content="일반" IsChecked="{Binding Gifts.ShinyFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=2}" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="label" Text="알" />
+                  <Border Classes="segbar" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Classes="seg" GroupName="giftegg" Content="상관없음" IsChecked="{Binding Gifts.EggFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=0}" />
+                      <RadioButton Classes="seg" GroupName="giftegg" Content="알만" IsChecked="{Binding Gifts.EggFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=1}" />
+                      <RadioButton Classes="seg" GroupName="giftegg" Content="알 빼고" IsChecked="{Binding Gifts.EggFilter, Converter={x:Static c:IntIs.Instance}, ConverterParameter=2}" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </c:FlowGrid>
+              <Button Classes="ghost small" HorizontalAlignment="Left" Content="조건 초기화" Command="{Binding Gifts.ResetFiltersCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="18,0,18,8" MaxWidth="760">
+          <TextBlock Classes="caption" Text="{Binding Gifts.Summary}" VerticalAlignment="Center" />
+          <ToggleButton Grid.Column="1" Classes="chip" Margin="8,0,0,0" IsChecked="{Binding Gifts.LegalOnly}" ToolTip.Tip="이 세이브에서 적법하게 만들어지는 것만">
+            <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Check}" Size="14" StrokeThickness="2.6" /><TextBlock Text="적법만" /></StackPanel>
+          </ToggleButton>
+        </Grid>
+        <ListBox Grid.Row="2" Classes="bare" ItemsSource="{Binding Gifts.Results}" Margin="14,0" MaxWidth="760">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:GiftRowViewModel">
+              <Border Classes="result">
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                  <Border Width="56" Height="50" CornerRadius="12" Background="{DynamicResource SlotBrush}" VerticalAlignment="Top">
+                    <Panel>
+                      <Image Source="{Binding Sprite}" Margin="3" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                      <c:Glyph Data="{StaticResource G.Star}" IsFilled="True" Size="12" Margin="3" HorizontalAlignment="Left" VerticalAlignment="Top"
+                               Foreground="{DynamicResource AmberBrush}" IsVisible="{Binding IsShiny}" />
+                    </Panel>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="3">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14.5" TextWrapping="Wrap" MaxLines="2" />
+                      <Border Grid.Column="1" Classes="badge" Classes.legal="{Binding IsLegal}" Margin="6,0,0,0" VerticalAlignment="Top">
+                        <Panel>
+                          <TextBlock Text="적법" IsVisible="{Binding IsLegal}" />
+                          <TextBlock Text="부적법" IsVisible="{Binding !IsLegal}" />
+                        </Panel>
+                      </Border>
+                    </Grid>
+                    <TextBlock Text="{Binding Line1}" Classes="soft" FontSize="12.5" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Line2}" Classes="faint" FontSize="12" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0" HorizontalAlignment="Right">
+                    <Button Classes="tonal small" Command="{Binding ToBoxCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.Place}" Size="16" /><TextBlock Text="빈칸에" /></StackPanel>
+                    </Button>
+                    <Button Classes="primary small" Command="{Binding OpenCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.PickUp}" Size="16" /><TextBlock Text="손에 들기" /></StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+
+      <!-- ───────── 살아있는 도감 ───────── -->
+      <ScrollViewer IsVisible="{Binding CreateTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=3}">
+        <StackPanel Margin="14,0,14,24" Spacing="14" MaxWidth="760">
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="h" Text="살아있는 도감 채우기" />
+              <TextBlock Classes="caption" Text="이 게임에서 데려올 수 있는 모든 포켓몬을 적법하게 만들어 1번 박스부터 빈 칸에 넣어요. 시간이 조금 걸려요." />
+              <StackPanel Spacing="2">
+                <Grid ColumnDefinitions="*,Auto" MinHeight="48">
+                  <TextBlock Text="폼도 모두 넣기" VerticalAlignment="Center" FontWeight="SemiBold" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Tools.DexIncludeForms}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" MinHeight="48">
+                  <TextBlock Text="이로치로 만들기" VerticalAlignment="Center" FontWeight="SemiBold" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Tools.DexShiny}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" MinHeight="48">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="이미 차 있는 칸도 덮어쓰기" FontWeight="SemiBold" />
+                    <TextBlock Classes="caption" FontSize="12" Text="끄면 빈 칸만 써요" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Tools.DexOverwrite}" />
+                </Grid>
+              </StackPanel>
+              <Button Classes="primary" HorizontalAlignment="Stretch" Command="{Binding Tools.LivingDexCommand}" IsEnabled="{Binding !Tools.IsBusy}">
+                <StackPanel Orientation="Horizontal" Spacing="8"><c:Glyph Data="{StaticResource G.Dex}" Size="18" /><TextBlock Text="도감 채우기 시작" /></StackPanel>
+              </Button>
+              <TextBlock Classes="caption" Text="{Binding Tools.Progress}" IsVisible="{Binding Tools.IsBusy}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Panel>
+  </Grid>
+</UserControl>

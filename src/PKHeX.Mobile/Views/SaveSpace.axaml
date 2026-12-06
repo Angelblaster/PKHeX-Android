@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:v="using:PKHeX.Mobile.Views"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.SaveSpace"
+             x:DataType="vm:MainViewModel">
+  <Grid RowDefinitions="Auto,*">
+    <Border Classes="segbar" HorizontalAlignment="Left" Margin="14,2,14,10">
+      <StackPanel Orientation="Horizontal">
+        <RadioButton Classes="seg" GroupName="savetab" Content="파일·트레이너"
+                     IsChecked="{Binding SaveTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=0}" />
+        <RadioButton Classes="seg" GroupName="savetab" Content="가방"
+                     IsChecked="{Binding SaveTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=1}" />
+        <RadioButton Classes="seg" GroupName="savetab" Content="도감"
+                     IsChecked="{Binding SaveTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=2}" />
+      </StackPanel>
+    </Border>
+
+    <Panel Grid.Row="1">
+      <!-- ───────── 파일 · 트레이너 ───────── -->
+      <ScrollViewer IsVisible="{Binding SaveTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=0}">
+        <StackPanel Margin="14,0,14,24" Spacing="14" MaxWidth="760">
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="h" Text="{Binding SaveTitle}" />
+                  <TextBlock Classes="caption" Text="{Binding SaveFileName}" IsVisible="{Binding HasSave}" />
+                  <TextBlock Classes="caption" Text="열린 세이브가 없어요" IsVisible="{Binding NoSave}" />
+                </StackPanel>
+                <Border Grid.Column="1" Classes="notice" Padding="10,4" VerticalAlignment="Top" IsVisible="{Binding IsDirty}">
+                  <TextBlock Text="저장 안 됨" FontSize="12" FontWeight="Bold" />
+                </Border>
+              </Grid>
+              <c:FlowGrid MinColumnWidth="200" ColumnSpacing="8" RowSpacing="8">
+                <Button Classes="primary" HorizontalAlignment="Stretch" Command="{Binding SaveFileCommand}" IsEnabled="{Binding HasSave}">
+                  <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.Save}" Size="18" /><TextBlock Text="저장" /></StackPanel>
+                </Button>
+                <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding SaveAsCommand}" IsEnabled="{Binding HasSave}">
+                  <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.Export}" Size="18" /><TextBlock Text="다른 이름으로 저장" /></StackPanel>
+                </Button>
+                <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding OpenSaveCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.Folder}" Size="18" /><TextBlock Text="다른 세이브 열기" /></StackPanel>
+                </Button>
+                <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding ShowNewSaveSheetCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.FileNew}" Size="18" /><TextBlock Text="빈 세이브 만들기" /></StackPanel>
+                </Button>
+              </c:FlowGrid>
+              <TextBlock Classes="caption" Text="'저장'은 연 파일에 그대로 덮어써요. 빈 세이브나 LiveHeX 로 만든 세이브는 '다른 이름으로 저장'으로 내보내요." />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="h" Text="포켓몬 파일" />
+              <TextBlock Classes="caption" Text="pk 파일을 열면 그 포켓몬을 손에 들고, 손에 든 포켓몬은 파일로 내보낼 수 있어요." />
+              <c:FlowGrid MinColumnWidth="200" ColumnSpacing="8" RowSpacing="8">
+                <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding OpenSaveCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.PickUp}" Size="18" /><TextBlock Text="pk 파일 열기" /></StackPanel>
+                </Button>
+                <Button Classes="tonal" HorizontalAlignment="Stretch" Command="{Binding ExportEntityCommand}" IsEnabled="{Binding Editor.IsFilled}">
+                  <StackPanel Orientation="Horizontal" Spacing="7"><c:Glyph Data="{StaticResource G.Export}" Size="18" /><TextBlock Text="손에 든 포켓몬 내보내기" /></StackPanel>
+                </Button>
+              </c:FlowGrid>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="panel" IsVisible="{Binding HasSave}">
+            <StackPanel Spacing="14">
+              <TextBlock Classes="h" Text="트레이너" />
+              <c:FlowGrid>
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="label" Text="이름" />
+                  <TextBox Text="{Binding Tools.TrainerName}" MaxLength="12" />
+                </StackPanel>
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="label" Text="성별" />
+                  <Border Classes="segbar" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Classes="seg" GroupName="trg" IsChecked="{Binding Tools.TrainerMale}">
+                        <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Male}" Size="15" /><TextBlock Text="남자" /></StackPanel>
+                      </RadioButton>
+                      <RadioButton Classes="seg" GroupName="trg" IsChecked="{Binding Tools.TrainerFemale}">
+                        <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Female}" Size="15" /><TextBlock Text="여자" /></StackPanel>
+                      </RadioButton>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,10,*">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="label" Text="ID (TID)" />
+                    <TextBox Classes="num" Text="{Binding Tools.TrainerTID, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="6" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Classes="label" Text="SID" />
+                    <TextBox Classes="num" Text="{Binding Tools.TrainerSID, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="5" />
+                  </StackPanel>
+                </Grid>
+                <StackPanel Spacing="6" IsVisible="{Binding Tools.HasMoney}">
+                  <TextBlock Classes="label" Text="소지금" />
+                  <Grid ColumnDefinitions="*,8,Auto">
+                    <TextBox Classes="num" Text="{Binding Tools.Money, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="8" />
+                    <Button Grid.Column="2" Classes="tonal small" Content="최대" MinHeight="44" Command="{Binding Tools.MaxMoneyCommand}" />
+                  </Grid>
+                </StackPanel>
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="label" Text="플레이 시간 (시 : 분 : 초)" />
+                  <Grid ColumnDefinitions="*,6,*,6,*">
+                    <TextBox Classes="num" Text="{Binding Tools.PlayHours, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="3" />
+                    <TextBox Grid.Column="2" Classes="num" Text="{Binding Tools.PlayMinutes, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="2" />
+                    <TextBox Grid.Column="4" Classes="num" Text="{Binding Tools.PlaySeconds, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="2" />
+                  </Grid>
+                </StackPanel>
+              </c:FlowGrid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- ───────── 가방 ───────── -->
+      <v:BagView IsVisible="{Binding SaveTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=1}" />
+
+      <!-- ───────── 도감 ───────── -->
+      <v:DexView IsVisible="{Binding SaveTab, Converter={x:Static c:IntIs.Instance}, ConverterParameter=2}" />
+    </Panel>
+  </Grid>
+</UserControl>

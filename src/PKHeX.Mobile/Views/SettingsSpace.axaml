@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.SettingsSpace"
+             x:DataType="vm:MainViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="14,2,14,24" Spacing="14" MaxWidth="760">
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="h" Text="화면" />
+          <Border Classes="segbar" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Classes="seg" GroupName="theme" Content="기기 설정대로" IsChecked="{Binding IsThemeSystem}" />
+              <RadioButton Classes="seg" GroupName="theme" IsChecked="{Binding IsThemeLight}">
+                <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Sun}" Size="15" /><TextBlock Text="밝게" /></StackPanel>
+              </RadioButton>
+              <RadioButton Classes="seg" GroupName="theme" IsChecked="{Binding IsThemeDark}">
+                <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Moon}" Size="15" /><TextBlock Text="어둡게" /></StackPanel>
+              </RadioButton>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" MinHeight="44">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Classes="h" Text="배경 사진" />
+              <TextBlock Classes="caption" FontSize="12" Text="좋아하는 사진을 바탕에 옅게 깔아요" />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding UseBackground}" />
+          </Grid>
+          <Button Classes="tonal small" HorizontalAlignment="Left" Command="{Binding PickBackgroundCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.Image}" Size="16" /><TextBlock Text="사진 고르기" /></StackPanel>
+          </Button>
+          <StackPanel Spacing="4" IsVisible="{Binding UseBackground}">
+            <TextBlock Classes="label" Text="진하기" />
+            <Slider Minimum="0.05" Maximum="0.9" Value="{Binding BackgroundOpacity}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h" Text="정보" />
+          <TextBlock Text="{Binding Tools.AppVersion}" FontWeight="SemiBold" />
+          <TextBlock Classes="caption" Text="{Binding Tools.AlmVersion}" />
+          <TextBlock Classes="caption" Text="PKHeX (kwsch · GPL-3.0)과 PKHeX-Plugins ALM·LiveHeX (santacrab2 · MIT)를 바탕으로 만든 비공식 안드로이드 앱이에요. 글꼴은 SUIT (OFL-1.1)." />
+          <TextBlock Classes="caption" Text="Nintendo · The Pokémon Company · Game Freak 와 관련이 없어요. 가지고 있는 게임과 세이브에만 써 주세요." />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

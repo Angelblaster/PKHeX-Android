@@ -1,0 +1,183 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:v="using:PKHeX.Mobile.Views"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.EditorPane"
+             x:DataType="vm:MainViewModel"
+             Background="{DynamicResource SurfaceBrush}"
+             BorderBrush="{DynamicResource LineBrush}">
+  <UserControl.Styles>
+    <!-- 적법성 도장 -->
+    <Style Selector="Border.stamp">
+      <Setter Property="Background" Value="{DynamicResource LineStrongBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBrush}" />
+    </Style>
+    <Style Selector="Border.stamp.legal">
+      <Setter Property="Background" Value="{DynamicResource JadeBrush}" />
+    </Style>
+    <Style Selector="Border.stamp.illegal">
+      <Setter Property="Background" Value="{DynamicResource CoralBrush}" />
+    </Style>
+    <Style Selector="Border.stamp c|Glyph">
+      <Setter Property="Foreground" Value="{DynamicResource SurfaceBrush}" />
+    </Style>
+    <!-- 판정 알약 (누르면 검사 구역) -->
+    <Style Selector="Button.verdict">
+      <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource InkSoftBrush}" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Button.verdict.legal">
+      <Setter Property="Background" Value="{DynamicResource JadeSoftBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource JadeInkBrush}" />
+    </Style>
+    <Style Selector="Button.verdict.illegal">
+      <Setter Property="Background" Value="{DynamicResource CoralSoftBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource CoralInkBrush}" />
+    </Style>
+    <!-- 넓은 화면에서는 받침·이름을 크게 -->
+    <Style Selector="Border.pedestal">
+      <Setter Property="Width" Value="96" />
+      <Setter Property="Height" Value="96" />
+      <Setter Property="CornerRadius" Value="28" />
+    </Style>
+    <Style Selector="Grid.hero.wide Border.pedestal">
+      <Setter Property="Width" Value="120" />
+      <Setter Property="Height" Value="120" />
+      <Setter Property="CornerRadius" Value="34" />
+    </Style>
+    <Style Selector="RadioButton.tab">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="2,0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="TextBlock.heroname">
+      <Setter Property="FontSize" Value="23" />
+      <Setter Property="FontWeight" Value="ExtraBold" />
+      <Setter Property="LetterSpacing" Value="-0.4" />
+    </Style>
+    <Style Selector="Grid.hero.wide TextBlock.heroname">
+      <Setter Property="FontSize" Value="28" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <!-- ───────── 폰: 맨 위 막대 (뒤로 가기) ───────── -->
+    <Grid ColumnDefinitions="Auto,*,Auto" Height="52" Margin="6,0,6,0" IsVisible="{Binding IsPhone}">
+      <Button Classes="icon" Command="{Binding CloseEditorCommand}" ToolTip.Tip="박스로 돌아가기">
+        <c:Glyph Data="{StaticResource G.Back}" Size="22" />
+      </Button>
+      <TextBlock Grid.Column="1" Text="손에 든 포켓몬" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0" />
+      <Button Grid.Column="2" Classes="icon" Command="{Binding Editor.ShowMenuCommand}" ToolTip.Tip="더 보기">
+        <c:Glyph Data="{StaticResource G.More}" Size="22" StrokeThickness="3" />
+      </Button>
+    </Grid>
+
+    <!-- ───────── 머리: 타입 받침 + 이름 + 도장 ───────── -->
+    <Grid Grid.Row="1" Classes="hero" Classes.wide="{Binding IsWide}" ColumnDefinitions="Auto,*" Margin="16,8,12,10">
+      <Panel VerticalAlignment="Top">
+        <Border Classes="pedestal" Background="{Binding Editor.PedestalBrush}" ClipToBounds="True">
+          <Panel>
+            <Image Source="{Binding Editor.Sprite}" Margin="8" RenderOptions.BitmapInterpolationMode="HighQuality" />
+            <c:Glyph Data="{StaticResource G.PickUp}" Size="34" Foreground="{DynamicResource SurfaceBrush}" Opacity="0.85"
+                     HorizontalAlignment="Center" IsVisible="{Binding Editor.IsEmpty}" />
+          </Panel>
+        </Border>
+        <Border Classes="stamp" Width="32" Height="32" CornerRadius="16" BorderThickness="3"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-8,-6"
+                IsVisible="{Binding Editor.IsFilled}"
+                Classes.legal="{Binding Editor.IsLegalVerdict}" Classes.illegal="{Binding Editor.IsIllegalVerdict}">
+          <Panel>
+            <c:Glyph Data="{StaticResource G.Check}" Size="17" StrokeThickness="3" IsVisible="{Binding Editor.IsLegalVerdict}" />
+            <c:Glyph Data="{StaticResource G.Alert}" Size="17" StrokeThickness="3.2" IsVisible="{Binding Editor.IsIllegalVerdict}" />
+          </Panel>
+        </Border>
+      </Panel>
+
+      <Grid Grid.Column="1" Margin="18,0,0,0" RowDefinitions="Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="heroname" Text="{Binding Editor.DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="icon" Width="38" Height="38" IsVisible="{Binding IsWide}"
+                  Command="{Binding Editor.ShowMenuCommand}" ToolTip.Tip="더 보기">
+            <c:Glyph Data="{StaticResource G.More}" Size="20" StrokeThickness="3" />
+          </Button>
+        </Grid>
+        <TextBlock Grid.Row="1" Text="{Binding Editor.SubName}" Classes="soft" FontSize="13" IsVisible="{Binding Editor.HasSubName}" />
+        <WrapPanel Grid.Row="2" Margin="0,6,0,0" ItemSpacing="8" LineSpacing="6" IsVisible="{Binding Editor.IsFilled}">
+          <TextBlock Text="{Binding Editor.LevelText}" FontSize="15" FontWeight="ExtraBold" VerticalAlignment="Center" />
+          <c:Glyph Data="{StaticResource G.Male}" Size="17" Foreground="#4D7FD6" IsVisible="{Binding Editor.IsMale}" />
+          <c:Glyph Data="{StaticResource G.Female}" Size="17" Foreground="#D9577E" IsVisible="{Binding Editor.IsFemale}" />
+          <c:Glyph Data="{StaticResource G.Star}" Size="16" IsFilled="True" Foreground="{DynamicResource AmberBrush}" IsVisible="{Binding Editor.IsShiny}" />
+          <Image Source="{Binding Editor.BallSprite}" Width="18" Height="18" />
+          <Image Source="{Binding Editor.ItemSprite}" Width="18" Height="18" IsVisible="{Binding Editor.HasItemSprite}" />
+          <Button Classes="verdict" Classes.legal="{Binding Editor.IsLegalVerdict}" Classes.illegal="{Binding Editor.IsIllegalVerdict}"
+                  Content="{Binding Editor.VerdictText}" Command="{Binding Editor.ShowCheckCommand}" />
+        </WrapPanel>
+        <TextBlock Grid.Row="3" Margin="0,6,0,0" Text="{Binding Editor.OriginText}" Classes="caption" FontSize="12" />
+      </Grid>
+    </Grid>
+
+    <!-- ───────── 구역 ───────── -->
+    <UniformGrid Grid.Row="2" Rows="1" Columns="6" Margin="12,0,12,10" IsVisible="{Binding Editor.IsFilled}" MaxWidth="560" HorizontalAlignment="Left">
+      <RadioButton Classes="seg tab" GroupName="edtab" Content="기본" IsChecked="{Binding Editor.IsMainTab}" />
+      <RadioButton Classes="seg tab" GroupName="edtab" Content="능력치" IsChecked="{Binding Editor.IsStatsTab}" />
+      <RadioButton Classes="seg tab" GroupName="edtab" Content="기술" IsChecked="{Binding Editor.IsMovesTab}" />
+      <RadioButton Classes="seg tab" GroupName="edtab" Content="출신" IsChecked="{Binding Editor.IsOriginTab}" />
+      <RadioButton Classes="seg tab" GroupName="edtab" Content="기타" IsChecked="{Binding Editor.IsExtraTab}" />
+      <RadioButton Classes="seg tab" GroupName="edtab" Content="검사" IsChecked="{Binding Editor.IsCheckTab}" />
+    </UniformGrid>
+
+    <Border Grid.Row="3" Classes="hairline" VerticalAlignment="Top" IsVisible="{Binding Editor.IsFilled}" />
+    <ScrollViewer x:Name="Body" Grid.Row="3" IsVisible="{Binding Editor.IsFilled}">
+      <Panel Margin="16,14,16,20" DataContext="{Binding Editor}">
+        <v:EditorMain x:DataType="vm:EditorViewModel" IsVisible="{Binding IsMainTab}" />
+        <v:EditorStats x:DataType="vm:EditorViewModel" IsVisible="{Binding IsStatsTab}" />
+        <v:EditorMoves x:DataType="vm:EditorViewModel" IsVisible="{Binding IsMovesTab}" />
+        <v:EditorOrigin x:DataType="vm:EditorViewModel" IsVisible="{Binding IsOriginTab}" />
+        <v:EditorExtra x:DataType="vm:EditorViewModel" IsVisible="{Binding IsExtraTab}" />
+        <v:EditorCheck x:DataType="vm:EditorViewModel" IsVisible="{Binding IsCheckTab}" />
+      </Panel>
+    </ScrollViewer>
+
+    <!-- 빈손일 때 -->
+    <StackPanel Grid.Row="3" Margin="24,28" Spacing="10" IsVisible="{Binding Editor.IsEmpty}" MaxWidth="420">
+      <TextBlock Classes="h" Text="아직 손에 든 포켓몬이 없어요" />
+      <TextBlock Classes="caption" Text="박스에서 칸을 누르거나, 만들기에서 쇼다운 세트·만남·이벤트로 새 포켓몬을 만들어 보세요." />
+      <Button Classes="tonal" HorizontalAlignment="Left" Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:Space.Create}">
+        <StackPanel Orientation="Horizontal" Spacing="8"><c:Glyph Data="{StaticResource G.Create}" Size="18" /><TextBlock Text="새로 만들기" /></StackPanel>
+      </Button>
+    </StackPanel>
+
+    <!-- ───────── 아래 동작 ───────── -->
+    <Border Grid.Row="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="14,10,14,10"
+            IsVisible="{Binding Editor.IsFilled}">
+      <Grid ColumnDefinitions="*,8,Auto,8,Auto">
+        <Button Classes="primary" HorizontalAlignment="Stretch" Command="{Binding Editor.SaveBackCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:Glyph Data="{StaticResource G.Check}" Size="18" StrokeThickness="2.4" />
+            <TextBlock Text="{Binding Editor.SaveButtonText}" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="2" Classes="accent" Command="{Binding Editor.PlaceCommand}" ToolTip.Tip="박스에서 놓을 칸 고르기">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <c:Glyph Data="{StaticResource G.Place}" Size="18" />
+            <TextBlock Text="놓기" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="4" Classes="tonal" Padding="12,0" Command="{Binding Editor.LegalizeCommand}" ToolTip.Tip="ALM 으로 적법하게 다시 만들기">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <c:Glyph Data="{StaticResource G.Wand}" Size="18" />
+            <TextBlock Text="적법화" />
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

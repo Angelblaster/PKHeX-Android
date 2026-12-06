@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.EditorOrigin"
+             x:DataType="vm:EditorViewModel">
+  <StackPanel Spacing="22">
+    <StackPanel Spacing="12">
+      <TextBlock Classes="h" Text="어버이 (처음 잡은 트레이너)" />
+      <c:FlowGrid>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="이름" />
+          <TextBox Text="{Binding OriginalTrainer}" MaxLength="12" />
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding HasOTGender}">
+          <TextBlock Classes="label" Text="성별" />
+          <Border Classes="segbar" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Classes="seg" GroupName="otg" IsChecked="{Binding OTMale}">
+                <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Male}" Size="15" /><TextBlock Text="남자" /></StackPanel>
+              </RadioButton>
+              <RadioButton Classes="seg" GroupName="otg" IsChecked="{Binding OTFemale}">
+                <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Female}" Size="15" /><TextBlock Text="여자" /></StackPanel>
+              </RadioButton>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        <Grid ColumnDefinitions="*,10,*">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="label" Text="ID (TID)" />
+            <TextBox Classes="num" Text="{Binding DisplayTID, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="6" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="6" IsVisible="{Binding HasSID}">
+            <TextBlock Classes="label" Text="SID" />
+            <TextBox Classes="num" Text="{Binding DisplaySID, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="5" />
+          </StackPanel>
+        </Grid>
+      </c:FlowGrid>
+      <Button Classes="tonal small" HorizontalAlignment="Left" Command="{Binding ApplySaveTrainerCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="6"><c:Glyph Data="{StaticResource G.Trainer}" Size="16" /><TextBlock Text="세이브 트레이너로 맞추기" /></StackPanel>
+      </Button>
+    </StackPanel>
+
+    <StackPanel Spacing="12" IsVisible="{Binding HasMetLocation}">
+      <TextBlock Classes="h" Text="만난 곳" />
+      <c:FlowGrid>
+        <c:PickerField Label="원래 게임" Items="{Binding VersionList}" SelectedItem="{Binding Version}" IsVisible="{Binding HasOriginGame}" SheetTitle="원래 게임" />
+        <c:PickerField Label="만난 장소" Items="{Binding MetLocationList}" SelectedItem="{Binding MetLocation}" SheetTitle="만난 장소" />
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="만난 레벨" />
+          <TextBox Classes="num" Text="{Binding MetLevel, Converter={x:Static c:NumberText.Instance}}" TextInputOptions.ContentType="Digits" MaxLength="3" />
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding HasMetDate}">
+          <TextBlock Classes="label" Text="만난 날짜" />
+          <CalendarDatePicker SelectedDate="{Binding MetDate}" HorizontalAlignment="Stretch" MinHeight="44" />
+        </StackPanel>
+      </c:FlowGrid>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -24,7 +24,9 @@ public sealed partial class MarkingViewModel(EditorViewModel owner, int index) :
         _ => 0,
     };
 
-    public string Color => State switch { 1 => "#3B82F6", 2 => "#E5484D", _ => "#B9B5CC" };
+    public string Color => State switch { 1 => "#4D7FD6", 2 => "#D9577E", _ => "#9AA9A6" };
+    public bool IsBlue => State == 1;
+    public bool IsRed => State == 2;
 
     [RelayCommand]
     private void Cycle()
@@ -147,6 +149,22 @@ public sealed class MemoryViewModel(EditorViewModel owner, bool handler) : Obser
             else if (!handler && Pk is IMemoryOT o) o.OriginalTrainerMemoryFeeling = (byte)value;
             owner.Touch();
         }
+    }
+
+    // 고르기 칸용 (세기·기분은 번호 목록)
+    public IReadOnlyList<ComboItem> IntensityItems => Intensities.Select((t, i) => new ComboItem(t, i)).ToArray();
+    public IReadOnlyList<ComboItem> FeelingItems => Feelings.Select((t, i) => new ComboItem(t, i)).ToArray();
+
+    public ComboItem? IntensityItem
+    {
+        get => IntensityItems.FirstOrDefault(x => x.Value == Intensity);
+        set { if (value is not null) Intensity = value.Value; }
+    }
+
+    public ComboItem? FeelingItem
+    {
+        get => FeelingItems.FirstOrDefault(x => x.Value == Feeling);
+        set { if (value is not null) Feeling = value.Value; }
     }
 
     public void Refresh() => OnPropertyChanged(string.Empty);

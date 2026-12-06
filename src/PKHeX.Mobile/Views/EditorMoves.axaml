@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PKHeX.Mobile.ViewModels"
+             xmlns:c="using:PKHeX.Mobile.Controls"
+             x:Class="PKHeX.Mobile.Views.EditorMoves"
+             x:DataType="vm:EditorViewModel">
+  <StackPanel Spacing="22">
+    <StackPanel Spacing="12">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="h" Text="기술" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="tonal chip" Command="{Binding SuggestMovesCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Wand}" Size="14" /><TextBlock Text="적법한 기술로" /></StackPanel>
+        </Button>
+      </Grid>
+      <ItemsControl ItemsSource="{Binding Moves}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <c:FlowGrid MinColumnWidth="240" MaxColumns="2" RowSpacing="12" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MoveSlotViewModel">
+            <Grid ColumnDefinitions="*,6,Auto" RowDefinitions="Auto,Auto">
+              <TextBlock Classes="label" Text="{Binding Label}" Margin="0,0,0,6" />
+              <c:PickerField Grid.Row="1" Items="{Binding $parent[ItemsControl].((vm:EditorViewModel)DataContext).MoveList}"
+                             SelectedItem="{Binding Move}" SheetTitle="{Binding Label}" Placeholder="없음" />
+              <Button Grid.Row="1" Grid.Column="2" Classes="tonal small" MinHeight="44" MinWidth="76" Padding="8,0"
+                      Command="{Binding CyclePPUpsCommand}" IsVisible="{Binding ShowPP}" ToolTip.Tip="포인트업 (누를 때마다 +1)">
+                <TextBlock Text="{Binding PPText}" Classes="num" FontSize="12.5" />
+              </Button>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <StackPanel Spacing="12" IsVisible="{Binding HasRelearn}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="h" Text="떠올리기 기술" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="tonal chip" Command="{Binding SuggestRelearnCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="5"><c:Glyph Data="{StaticResource G.Wand}" Size="14" /><TextBlock Text="추천값으로" /></StackPanel>
+        </Button>
+      </Grid>
+      <ItemsControl ItemsSource="{Binding Relearn}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <c:FlowGrid MinColumnWidth="240" MaxColumns="2" RowSpacing="12" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MoveSlotViewModel">
+            <c:PickerField Label="{Binding Label}" Items="{Binding $parent[ItemsControl].((vm:EditorViewModel)DataContext).MoveList}"
+                           SelectedItem="{Binding Move}" SheetTitle="{Binding Label}" Placeholder="없음" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="caption" Text="알·이벤트·HOME 을 거친 포켓몬은 떠올리기 기술이 만남에 맞아야 적법해요. 모르면 '추천값으로'를 눌러 주세요." />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
